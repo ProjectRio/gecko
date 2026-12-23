@@ -1,5 +1,5 @@
 /*###########################################################
-# Superstar Selection
+# Fix Superstar Selection Glitch
 ###########################################################*/
 // Author: VicklessFalcon
 #include "Include/game/UnknownHomes_Game.h"
@@ -14,11 +14,11 @@
 // batting/fielding hand changes. The stock game leaves the picked-up copy as it was, so
 // putting the character down undid the change but left charIsStarred as set.
 // This keeps the copy up to date while a character is picked up.
-CGECKO(SuperstarSelection, .address = 0x8005AF64,
+CGECKO(FixSuperstarSelectionGlitch, .address = 0x8005AF64,
        .instruction = "blr",
        .notes = "Superstarring or switching hands on a picked-up character in the\n"
                 "batting order is kept when you put them down.");
-void SuperstarSelection(void)
+void FixSuperstarSelectionGlitch(void)
 {
     for (int team = 0; team < TEAMS_PER_GAME; team++)
     {
