@@ -35,7 +35,7 @@ HERE = Path(__file__).resolve().parent
 
 # Mod sources the fixer may rewrite. Include/Rio/ is hand-written mod code.
 # Shared headers go first, so the files including them see them already fixed.
-MOD_ROOTS = ("Include/Rio", "Gecko Codes", "RioModPack")
+MOD_ROOTS = ("Include/Rio", "Gecko Codes")
 MOD_SUFFIXES = (".c", ".h")
 HAND_WRITTEN = {"Rio"}   # entries of Include/ that are not generated
 

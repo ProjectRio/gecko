@@ -15,7 +15,7 @@ this script turns it into two hard rules:
      inside some claim. Comments are ignored. A literal that is not claimed is
      either a forgotten ledger entry or a typo -- both are findings.
 
-BuildToISO.py runs this before building, and CI runs it on every push.
+CI runs this on every push.
 """
 import glob
 import os
@@ -29,10 +29,10 @@ LEDGER = os.path.join(HERE, "ClaimedFreeMemory.h")
 # plus the superstar bytes it also records. Literals outside these are not
 # checked: they are game objects, not claims.
 CHECKED_RANGES = [(0x802EAF80, 0x802ECFC0),
-                  (0x802ED140, 0x802EF140)]   # lbl_802ED140, the Letters ring
+                  (0x802ED140, 0x802EF140)]   # lbl_802ED140, the render thread's stack
 
 # Source trees scanned for literals.
-SCAN_DIRS = ["Gecko Codes", "RioModPack", "Include/Rio"]
+SCAN_DIRS = ["Gecko Codes", "Include/Rio"]
 
 ENTRY_RE = re.compile(r'^\s*"0x([0-9A-Fa-f]{8})"\s*:\s*"\(([^)]*)\)\s*--\s*(.*)"')
 SIZE_RE = re.compile(r"^\s*(\d+)\s*bytes")

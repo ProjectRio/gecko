@@ -1,12 +1,15 @@
 # Custom Music: the stream slots, the menu theme, and the Dictionary reroute
 
-Used by: `RioModPack/Custom Music.c`, `RioModPack/MusicConfig.h`,
-`Include/Rio/DictionaryReroute.h`, `RioModPack/RioModPack.c`.
+Used by: `Include/Rio/DictionaryReroute.h`.
+
+Custom Music was part of
+[RioModPack](https://github.com/ProjectRio/ProjectRio-Modding/tree/3bd0dd7b298b283c40e14a7f0a5f5f7b0d39c7fa/RioModPack),
+which is no longer in this repo. The notes stay because they explain how the game plays its music. Everything they say about
+"the pack" describes that version.
 
 Related: `docs/musyx_stream.md` (the Letters track, MusyX's own stream engine),
 `docs/menu_music.md` (the Dictionary-replaces-menu-music swap: fx 484, the
-moving FX table, the fade path), `docs/mod_options.md` (how the pack wires the
-music config into the Options menu).
+moving FX table, the fade path).
 
 ## Why it is a pack file, not a standalone gecko code
 

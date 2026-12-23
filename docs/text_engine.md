@@ -1,7 +1,6 @@
 # The MSSB text engine, and the ScreenText / ScreenList helpers
 
-Used by: `Include/Rio/ScreenText.h`, `Include/Rio/ScreenList.h`,
-`RioModPack/Options Menu.c`.
+Used by: `Include/Rio/ScreenText.h`, `Include/Rio/ScreenList.h`.
 
 ## The engine
 
@@ -191,6 +190,10 @@ would skip the payload's register-restore epilogue),
 calls; there is no libc).
 
 ### Text slot budget (Options menu example)
+
+This is the Options menu of
+[RioModPack](https://github.com/ProjectRio/ProjectRio-Modding/tree/3bd0dd7b298b283c40e14a7f0a5f5f7b0d39c7fa/RioModPack),
+which is no longer in this repo.
 
 The Options menu sizes `TEXT_SLOTS 22`, the worst case for one frame:
 options page = 1 title + 1 footer + 1 cursor + 5 rows x 2 + 9 note lines = 22;

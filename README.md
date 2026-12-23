@@ -125,7 +125,7 @@ own file via cgecko's `--ini`. After adding or renaming a manifest, run
 `python BuildCodeList.py --write-scripts` to refresh the launchers.
 
 CI (`.github/workflows/build.yml`) runs on every push and pull request: it
-checks the committed decomp headers (see above), compiles every code under `Gecko Codes/` plus the RioModPack bundle, then builds
+checks the committed decomp headers (see above), compiles every code under `Gecko Codes/`, then builds
 the lists and uploads two artifacts -- **all-codes** (every code) and
 **rio-server-codes** (only the selection in `rio-server.json`). On `main` the
 same files are republished as the rolling **codes-latest** release, so the
