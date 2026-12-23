@@ -1,7 +1,6 @@
 # Menu music: how the main-menu theme is chosen, and swapping it
 
-Used by: `Gecko Codes/Menu/Dictionary Replaces Menu Music.c` (also one of the
-tracks in `RioModPack`'s music config).
+Used by: `Gecko Codes/Menu/Dictionary Replaces Menu Music.c`.
 
 ## How the menu music actually works (reverse-engineered live 2026-07-24)
 
@@ -117,9 +116,7 @@ once, push it straight back rather than queueing a new loader task.
 
 screenCode 5 is the main menu, the only screen that matters on its own. A pack
 that lets the user choose this track has to also run on the screen the choice
-is made on, or the swap waits until they back out to the main menu (every
-other RioModPack track is a stream and swaps instantly, so a delayed
-Dictionary reads as broken). Widening is safe because the work is idempotent,
+is made on, or the swap waits until they back out to the main menu. Widening is safe because the work is idempotent,
 but not to every menu screen: an inactive screen would also start a file load
 there, and pushing group 0 on a screen with its own audio set is untested.
 `DMM_SCREENS(sc)` is the override point.

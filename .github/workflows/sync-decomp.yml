@@ -102,7 +102,7 @@ jobs:
         id: diff
         run: |
           set -eu
-          git add -A Include "Gecko Codes" RioModPack
+          git add -A Include "Gecko Codes"
           echo "decomp=$(head -c 8 Include/_decomp_version.txt)" >> "$GITHUB_OUTPUT"
           if git diff --cached --quiet -- . ':!Include/_decomp_version.txt' ':!Include/_sync_report.txt'; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -121,16 +121,10 @@ jobs:
           set +e
           python3 CGecko/build_all.py < /dev/null > "$RUNNER_TEMP/build.log" 2>&1
           all=$?
-          python3 CGecko/cgecko.py RioModPack/RioModPack.c --no-launch --ini "$RUNNER_TEMP/riomodpack.ini" \
-            < /dev/null > "$RUNNER_TEMP/pack.log" 2>&1
-          pack=$?
           set -e
           grep -E "passed .* failed" "$RUNNER_TEMP/build.log" || true
-          if [ $all -eq 0 ] && [ $pack -eq 0 ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
-          {
-            sed -n '/\[FAILED\]/,$p' "$RUNNER_TEMP/build.log" | grep '^  ' | sed 's/^  /- `/; s/$/`/' || true
-            [ $pack -eq 0 ] || echo '- `RioModPack/RioModPack.c`'
-          } > "$RUNNER_TEMP/failed.md"
+          if [ $all -eq 0 ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+          { sed -n '/\[FAILED\]/,$p' "$RUNNER_TEMP/build.log" | grep '^  ' | sed 's/^  /- `/; s/$/`/' || true; } > "$RUNNER_TEMP/failed.md"
 
       - name: Write the PR description
         if: steps.diff.outputs.changed == 'true'
@@ -141,7 +135,7 @@ jobs:
             echo "Automated sync of \`Include/\` to [mssb-dtk@${{ steps.diff.outputs.decomp }}](https://github.com/LittleCoaks/mssb-dtk/commit/$commit)."
             echo
             if [ "${{ steps.build.outputs.ok }}" = "true" ]; then
-              echo "Every code and the RioModPack bundle build against the new headers, so this PR merges itself once CI passes."
+              echo "Every code builds against the new headers, so this PR merges itself once CI passes."
             else
               echo "**Some codes no longer build.** The renames the sync could follow are already applied below; what is left is a real change in the decomp (a struct or array whose layout changed, a symbol that was removed). Fix these on the \`$SYNC_BRANCH\` branch, then mark the PR ready. Until it merges, the daily sync leaves this branch alone."
               echo

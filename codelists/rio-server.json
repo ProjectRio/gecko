@@ -109,8 +109,8 @@
     "exclude": [],
     "_notes": [
         "Seeded 2026-09-17 from the 102 codes in service at the time (docs/in_service_import.md maps",
-        "each one to its file). Custom Music is absent on purpose: it is baked into the RioModPack DOL",
-        "and is not a standalone gecko code. Manual Fielder Select is the repo's v5, not the older",
+        "each one to its file). Custom Music is absent on purpose: it was part of RioModPack,",
+        "which is no longer in this repo. Manual Fielder Select is the repo's v5, not the older",
         "Y/X/R/Z version that was in service.",
         "Ships OFF because it is a catalog: several entries hook the same site and cannot be on",
         "together (the Boot to ... codes, Default N Innings, Ban vs Restrict Batter Pausing, Input",

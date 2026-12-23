@@ -7,7 +7,7 @@ name: Build
 #            and that commit is on mssb-dtk main. A hand edit to a generated
 #            header, or a sync from unpushed decomp work, fails here.
 #
-#   compile  Every code under "Gecko Codes/" (and the RioModPack bundle) builds
+#   compile  Every code under "Gecko Codes/" builds
 #            against the committed headers. A decomp update that breaks a mod --
 #            a renamed symbol, a moved struct field -- fails in the same PR that
 #            brings the new headers in.
@@ -89,13 +89,6 @@ jobs:
 
       - name: Build every gecko code
         run: python3 CGecko/build_all.py
-
-      # The pack is deployed by BuildToISO.py, but building it as a gecko code
-      # is a cheap proof that the bundle and everything it #includes compile.
-      - name: Build the RioModPack bundle
-        env:
-          PYTHONUTF8: "1"
-        run: python3 CGecko/cgecko.py RioModPack/RioModPack.c --no-launch --ini "$RUNNER_TEMP/riomodpack.ini"
 
   lists:
     needs: compile

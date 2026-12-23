@@ -19,7 +19,7 @@ the code does and which sites it touches, not by its name.
 | Batter Lag Reduction + Positional Correction v1.2 | `Match/Batter Lag Reduction & Positional Correction.c` | |
 | Boot to Main Menu | `Global/Boot To Main Menu.c` | |
 | CPU vs CPU | `Match/CPU vs CPU.c` | |
-| Custom Music | `RioModPack/Custom Music.c` | |
+| Custom Music | [`RioModPack/Custom Music.c`](https://github.com/ProjectRio/ProjectRio-Modding/blob/3bd0dd7b298b283c40e14a7f0a5f5f7b0d39c7fa/RioModPack/Custom%20Music.c) | Removed from the repo with RioModPack. |
 | Default Competitive Rules | `Ranked/Default Competitive Rules.c` | |
 | Dictionary Replaces Menu Music | `Menu/Dictionary Replaces Menu Music.c` | |
 | Dictionary Replaces Records | `Menu/Dictionary Replaces Records.c` | |

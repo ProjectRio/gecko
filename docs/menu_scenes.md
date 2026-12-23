@@ -2,8 +2,11 @@
 
 How MSSB draws its 2D menus, and how a mod can add to them, change them, or put
 up a screen of its own using the game's own machinery. Everything below was
-traced live on the US disc and is what `RioModPack/Online Menu.c` runs on;
-`Include/Rio/MenuScene.h` wraps the pieces named here.
+traced live on the US disc. `Include/Rio/MenuScene.h` wraps the pieces named here.
+
+The two worked examples at the end, the Online button and the Options menu, were part of
+[RioModPack](https://github.com/ProjectRio/ProjectRio-Modding/tree/3bd0dd7b298b283c40e14a7f0a5f5f7b0d39c7fa/RioModPack),
+which is no longer in this repo.
 
 ## The model
 
@@ -217,7 +220,7 @@ u32 hdr = MS_TextureHeaderOfTag(6);
 MS_RetargetTexture(hdr, 50, 49, s_pixels, s_pixels + 1920);   /* t50 now looks like t49's kind of image, with our pixels */
 ```
 
-Encode with `RioModPack/MakeOnlineTexture.py` (C4 with an IA8 palette for the
+Encode with a script like RioModPack's [`MakeOnlineTexture.py`](https://github.com/ProjectRio/ProjectRio-Modding/blob/3bd0dd7b298b283c40e14a7f0a5f5f7b0d39c7fa/RioModPack/MakeOnlineTexture.py) (C4 with an IA8 palette for the
 labels, C8 with an RGB5A3 palette for the preview pictures; both formats the
 stock art uses). The container is re-read from disc on every non-resume entry
 to the screen, so redo the retarget when the scene is built. Keep the pixels in
@@ -316,7 +319,7 @@ does not know about, since its handlers index handles from the cursor.
   The Options round trip leaks one draw node per trip even in the stock game;
   do not add to that.
 
-## The Online button (`RioModPack/Online Menu.c`)
+## The Online button ([`RioModPack/Online Menu.c`](https://github.com/ProjectRio/ProjectRio-Modding/blob/3bd0dd7b298b283c40e14a7f0a5f5f7b0d39c7fa/RioModPack/Online%20Menu.c))
 
 Adds an eighth button, "Online", ABOVE Exhibition Game on the main menu, at
 main-menu index -1: Up from Exhibition Game lands on it, Down from Options
@@ -484,7 +487,7 @@ for valid, item, bar, grey, shine, label, armed, anim, animNew, animNewEnd,
 animOld, animOldEnd, animShine, animCur, animLocked, bg, bgStart, bgEnd
 (`0x802EC330`..`0x802EC374`), node at `0x802EC378`.
 
-## The Options menu (`RioModPack/Options Menu.c`)
+## The Options menu ([`RioModPack/Options Menu.c`](https://github.com/ProjectRio/ProjectRio-Modding/blob/3bd0dd7b298b283c40e14a7f0a5f5f7b0d39c7fa/RioModPack/Options%20Menu.c))
 
 ### REPLACE hook
 

@@ -1,8 +1,9 @@
 # Reviving MusyX's stream engine: the "Letters" song
 
-Used by: `RioModPack/LettersStream.h` (included by `RioModPack/Custom Music.c`
-and driven only from its `CustomMusic()` hook: cgecko links every hook
-separately, so a static touched from two hooks would exist twice).
+No code in this repo uses this now. It was written for the "Letters" track of
+[RioModPack](https://github.com/ProjectRio/ProjectRio-Modding/tree/3bd0dd7b298b283c40e14a7f0a5f5f7b0d39c7fa/RioModPack). The code is in
+[`MusyxStream.h`](https://github.com/ProjectRio/ProjectRio-Modding/blob/3bd0dd7b298b283c40e14a7f0a5f5f7b0d39c7fa/Include/Rio/MusyxStream.h) and
+[`LettersStream.h`](https://github.com/ProjectRio/ProjectRio-Modding/blob/3bd0dd7b298b283c40e14a7f0a5f5f7b0d39c7fa/RioModPack/LettersStream.h).
 
 Related: `docs/custom_music.md`.
 
