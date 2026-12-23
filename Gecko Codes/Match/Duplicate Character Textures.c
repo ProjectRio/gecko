@@ -6,6 +6,7 @@
 #include "Include/HugeAnimStruct.h"
 #include "Include/game/UnknownHomes_Game.h"
 #include "Include/Unknown/File_0x80034e20.h"
+#include "Include/static/UnknownHomes_Static.h"
 
 // Dolphin picks a custom texture by hashing the texture's bytes, so every copy of a
 // character gets the same one. Each character on the field has its own copy of its model
@@ -18,6 +19,8 @@
 #define SETUP_CHARACTER_MODEL_START 0x80017814
 #define SETUP_CHARACTER_MODEL_END   0x80017D28
 
+#define BATTER_OBJECT_INDEX 9
+
 // The fields of an on-field character (hugeAnimStruct.pool) this code reads
 typedef struct FieldCharacter
 {
@@ -25,10 +28,14 @@ typedef struct FieldCharacter
     /* 0x008 */ u32* modelData; // [0] = the model's texture file
     /* 0x00C */ u8 _00C[0x252 - 0xC];
     /* 0x252 */ u8 charId;
-    /* 0x253 */ u8 _253[0x256 - 0x253];
+    /* 0x253 */ u8 _253;
+    /* 0x254 */ u8 objIndex;
+    /* 0x255 */ u8 actorSlot;
     /* 0x256 */ u8 team;
     /* 0x257 */ u8 player;
-    /* 0x258 */ u8 _258[HUGE_ANIM_OBJECT_SIZE - 0x258];
+    /* 0x258 */ u8 mode;
+    /* 0x259 */ u8 variant; // 1 = the close-up model
+    /* 0x25A */ u8 _25A[HUGE_ANIM_OBJECT_SIZE - 0x25A];
 } FieldCharacter;
 _Static_assert(sizeof(FieldCharacter) == HUGE_ANIM_OBJECT_SIZE, "FieldCharacter is the wrong size");
 
@@ -44,6 +51,14 @@ static inline int CountCopies(int team, int count, int charId)
     return copies;
 }
 
+// The MVP screen loads its model as team 0's 1st batter, whoever the MVP is.
+// mvpRosterLoc is -1 for both teams until the game is over.
+static inline int IsMvpModel(FieldCharacter* character)
+{
+    return character->team == 0 && character->player == 0 && character->variant == 1 &&
+           character->objIndex == BATTER_OBJECT_INDEX;
+}
+
 // Team 0, copy n: n - 1. Team 1, copy n: 9 + n - 1.
 // 0 = unchanged: team 0's 1st copy, or team 1's when team 0 doesn't have the character.
 static inline int GetMarker(FieldCharacter* character)
@@ -51,6 +66,16 @@ static inline int GetMarker(FieldCharacter* character)
     int team = character->team;
     int player = character->player;
     int charId = character->charId;
+
+    for (int i = 0; IsMvpModel(character) && i < TEAMS_PER_GAME; i++)
+    {
+        if (StatsScreenScores.mvpRosterLoc[i] >= 0)
+        {
+            team = i;
+            player = StatsScreenScores.mvpRosterLoc[i];
+            break;
+        }
+    }
 
     if (team >= TEAMS_PER_GAME || player >= PLAYERS_PER_TEAM)
         return 0;
