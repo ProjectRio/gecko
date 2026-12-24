@@ -170,10 +170,14 @@ static int ScreenText_MatchTag(const char* p, int* outOpcode)
 static void ScreenTextTick(void)
 {
     u32 frame = ScreenText_FrameNow;
-    if (s_screenText.lastFrame == frame)
+    /* One whole address: CGecko stops patching a split one at the branch below,
+     * and the stores after it would land on whatever the register held. */
+    ScreenTextState* state = &s_screenText;
+    asm("" : "+r"(state));
+    if (state->lastFrame == frame)
         return;
-    s_screenText.lastFrame = frame;
-    s_screenText.nextSlot  = 0;
+    state->lastFrame = frame;
+    state->nextSlot  = 0;
     for (int i = 0; i < TEXT_SLOTS; i++)
         screenTextArray.blocks[TEXT_FIRST_BLOCK + i].state = 0;
 }
