@@ -64,6 +64,47 @@ matches a fresh sync of the recorded commit.
 - Check out existing codes here in the Gecko Codes folder to see how other mods are typically written
 - Update the submodules every so often to make sure you're on the latest version of CGecko
 
+## Code versions
+
+Every code has its own version number and change history, kept at the top of its
+source file:
+
+```c
+// Author: LittleCoaks
+// Version: 1.1
+//   1.1 (2026-12-23) Clock no longer restarts after a pickoff
+//   1.0 First version
+```
+
+A code with no `Version` line is at 1.0. After changing a code, give it a new
+version in the same pull request:
+
+```bash
+python CodeVersions.py check                                 # what changed since main?
+python CodeVersions.py bump "Pitch Clock" "What changed"     # 1.0 -> 1.1
+python CodeVersions.py bump "Pitch Clock" "What changed" --major   # 1.1 -> 2.0
+```
+
+- **Major** when the game plays differently with the code on. **Minor** for
+  everything else, such as a fix.
+- Write the note for players: it becomes the release notes.
+- `check` compares what the codes compile to, so editing a comment needs no new
+  version, but editing a shared header can need one for every code that uses it.
+  `bump --changed "What changed"` does all of those at once.
+- To undo a change, restore the old code and publish it as a new version.
+  Versions never go down.
+
+CI runs the same check on every pull request, including the automatic decomp
+sync: if new headers change what a code compiles to, someone looks at it and
+bumps it on the `decomp-sync` branch. When a new version reaches `main`,
+the code lists are published as a dated release (`codes-2026.12.23`) that says
+what changed and is never replaced, so any past version can be downloaded.
+Players see the version at the top of a code's description in Rio, and
+`gecko_codes.json` has it as `version`.
+
+`python CodeVersions.py list` shows every code's version, and
+`python CodeVersions.py log "Pitch Clock"` shows one code's history.
+
 ## Code lists
 
 A *code list* is a set of codes packaged as one drop-in `GYQE01.ini`. Each list
@@ -102,9 +143,9 @@ code cannot silently drop it from the server.
 }
 ```
 
-Besides `GYQE01.ini`, every list is written as `gecko_codes.json` (name, authors,
+Besides `GYQE01.ini`, every list is written as `gecko_codes.json` (name, version, authors,
 code lines and description per code, for a program to read) and
-`gecko_codes.txt` (the plain `Name [Authors]` / code / description layout the
+`gecko_codes.txt` (the plain `Name [Authors]` / code / version / description layout the
 in-service list has always used).
 
 `exclude` is for the few files that must stay out -- it exists because cgecko
@@ -125,7 +166,8 @@ own file via cgecko's `--ini`. After adding or renaming a manifest, run
 `python BuildCodeList.py --write-scripts` to refresh the launchers.
 
 CI (`.github/workflows/build.yml`) runs on every push and pull request: it
-checks the committed decomp headers (see above), compiles every code under `Gecko Codes/`, then builds
+checks the committed decomp headers (see above), compiles every code under `Gecko Codes/`, checks their
+versions (see above), then builds
 the lists and uploads two artifacts -- **all-codes** (every code) and
 **rio-server-codes** (only the selection in `rio-server.json`). On `main` the
 same files are republished as the rolling **codes-latest** release, so the
