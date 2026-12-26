@@ -50,12 +50,9 @@ re-enters (returning to the menu re-boots). The order is `loadDemoMatch`'s
    Rio's HUD file reads them. Boot To Match writes the true away player to
    both `home_AwaySetting` and +0x3C, so a bottom-of-inning boot writes
    `1 - firstBatter` (see "Starting in the bottom half" below).
-9. Superstars: the team-management menu stars a character by parking
-   `aiPosSwapInputs.teamManagement_cursorPos[team]` on its slot (1-indexed) and
-   calling `transferStatsToInMemRoster(team)`. The boot drives that primitive
-   directly for slots 1..9, then parks the cursor at 0 as the menu does. This
-   must come after the roster chain so nothing overwrites it. (The Auto-Superstar
-   menu walk at `0x8005A4F4` does not fire in a force-swap boot.)
+9. Superstars: `Superstar_Set(team, slot, starred)`, after the roster chain so
+   the chain can't overwrite it. See [superstars.md](superstars.md). (The Auto
+   Superstar code hooks the batting order screen, which a force-swap boot skips.)
 10. `setPortOfEachPlayer()` derives `g_d_GameSettings.playerPorts`
     (`0x800E874C/D`) from `playerNumberByPort`; with `p2_CPU_match_code != 0` it
     takes P2's port from `playerNumberByPort[1]`.
@@ -151,8 +148,9 @@ is the pitcher copy (position 0), slots 1-9 are the batting order, `[0]` is the
 batter's index into the natural-order `inMemRoster` (which is just `i`, since
 the char hook builds `inMemRoster` in that same order) and `[1]` the position.
 Handedness/superstar are then written into `inMemRoster[team][i].stats`
-(`FieldingArm`, `BattingStance`, `UnusedBytes[0]`) after that reorder; doing it
-in position order during staging would land them on the wrong players.
+(`FieldingArm`, `BattingStance`, and `Superstar_Set` for the star flag and its
+stat bonus) after that reorder; doing it in position order during staging would
+land them on the wrong players.
 
 `g_Scores` (`GameScoresControlsStruct`, `0x808928A0`) is bound by address
 because this code touches a game-REL object while bound to the menu REL's
@@ -243,14 +241,29 @@ The clear instruction stores the runner's roster id to 0 during game init.
 It is NOP'd (`0x60000000`) while the load runs so a staged runner survives,
 and restored once `EventTriggers_GameHasStarted` is set.
 
-### Outs are applied late
+### Outs and the stadium BGM
 
-Booting with outs already on the board silences the first at-bat's BGM
-(confirmed in both the menu-walk and force-swap flows, 2026-07-20). So the
-match starts clean and the outs go on after `TBM_OUTS_DELAY_FRAMES` (180),
-written for `TBM_OUTS_BURST_FRAMES` (10) frames, and never once
-`g_Stats.atBatPitchThrown` is set. Counter: `0x802EC01A` (u8), shared with
-Boot Directly To Game's since the two never run together.
+Outs and stored outs are written every load frame, like balls and strikes.
+
+The game picks the at-bat music in `soundControl` (`m_sound.c`). It plays the
+stadium BGM (track `0x15`) when the at-bat begins with `storedOuts == 0`, a hit
+streak (`storedInningInfo.consecutiveHits`), or the override
+`sound_crowd_EffectsStruct._33` set, and otherwise fades the music out over
+3000 frames. In a normal game every half-inning starts with 0 outs, so the BGM
+starts and fades only after an out. A boot with outs on the board never
+starts it, so the first at-bat was silent (seen 2026-07-20).
+
+So after the start, the code holds `_33` at 2 (the value the game sets after a
+pickoff or steal scout result) until the game picks track `0x15`
+(`sound_crowd_EffectsStruct._20`), or for at most `TBM_BGM_WAIT_FRAMES` (240).
+From there the game runs the music as usual. The struct is in the game REL's
+.bss at `0x80895D38` (symbols.txt offset `0x34C58` plus the base `0x808610E0`).
+Counter: `0x802EC01A` (u8), shared with Boot Directly To Game's since the two
+never run together.
+
+Before this, the outs went on 180 frames after the start and were skipped if a
+pitch came first, so a quick pitch after a Fast Reset played the inning with 0
+outs.
 
 ### Once per session
 
@@ -259,7 +272,7 @@ to the main menu (a fast reset that restarts on "quit to menu" traps the
 players in the same game). `0x802EC01F` (u8) is a persistent phase in DOL
 .bss, zeroed at cold boot only: 0 = not booted, 1 = staged (staging and the
 game-state writes run), 2 = done (the code does nothing). Staging happens only
-from 0. It goes to 2 when the outs burst finishes, or as soon as `rel` leaves 5
+from 0. It goes to 2 once the BGM is picked (or its wait runs out), or as soon as `rel` leaves 5
 while staged (the players quit the boot match early). The game-state writes
 also need the guard: `EventTriggers_GameHasStarted` is 0 during EVERY match
 load, so without it the next normally-played match would get the boot state

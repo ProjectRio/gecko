@@ -5,6 +5,7 @@
 // Force-swap sequence and the symbols it touches: docs/boot_to_match.md
 #include "Include/Rio/ForceSwapBoot.h"
 #include "Include/Rio/DupCharModelBind.h"
+#include "Include/Rio/Superstar.h"
 #include "Include/Unknown/orderchange.h"
 #include "Include/Unknown/mb_subfunc.h"
 
@@ -73,17 +74,12 @@ void InstantRandoms()
     // star skills: randomized when superstars are on, always on otherwise
     inningSetting.starSkillsSetting = (u8)(allSuperstars ? randRange_FUN_80042bf0(1, 0) : 1);
 
-    // drive the team-management menu's superstar primitive directly (cursor is 1-indexed)
     if (allSuperstars)
     {
         for (int team = 0; team < 2; team++)
         {
-            for (int slot = 1; slot <= 9; slot++)
-            {
-                g_TeamManagement.teamManagement_cursorPos[team] = (u8)slot;
-                transferStatsToInMemRoster(team);
-            }
-            g_TeamManagement.teamManagement_cursorPos[team] = 0; // park the cursor, as the menu does
+            for (int slot = 0; slot < 9; slot++)
+                Superstar_Set(team, slot, true);
         }
     }
 
