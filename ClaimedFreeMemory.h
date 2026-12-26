@@ -35,8 +35,6 @@
     "0x802EBF96" : "(b) -- previous fielder input",
     "0x802EBF97" : "(b) -- manual select arg",
     "0x802EBF98" : "(b) -- fielder stick left/right -1",
-    "0x802EBF99" : "(b) -- superstar character code current index, P1 team",
-    "0x802EBF9A" : "(b) -- superstar character code current index, P2 team",
     "0x802EBF90" : "(b) -- BootToMatch pre-arm menu settle counter",
     "0x802EBF9B" : "(b) -- Boot Directly To Game progress (menu settle counter, 0xFF = boot fired)",
 
@@ -113,24 +111,4 @@
     // NOTE: the free block lbl_802EAF80 (0x802EAF80-0x802ECFC0) is NOT free all the way through --
     // the game keeps a live list node at 0x802EC8F0-0x802EC90C (verified by dumping the region on an
     // unmodded boot). Do not claim past 0x802EC8E0.
-
-    // Superstar character indicators - stored in the first unused byte within InMemRoster for each character
-    "0x80353BE5" : "(b) -- indicator to superstar character P1 character 0",
-    "0x80353C85" : "(b) -- indicator to superstar character P1 character 1",
-    "0x80353D25" : "(b) -- indicator to superstar character P1 character 2",
-    "0x80353DC5" : "(b) -- indicator to superstar character P1 character 3",
-    "0x80353E65" : "(b) -- indicator to superstar character P1 character 4",
-    "0x80353F05" : "(b) -- indicator to superstar character P1 character 5",
-    "0x80353FA5" : "(b) -- indicator to superstar character P1 character 6",
-    "0x80354045" : "(b) -- indicator to superstar character P1 character 7",
-    "0x803540E5" : "(b) -- indicator to superstar character P1 character 8",
-    "0x80354185" : "(b) -- indicator to superstar character P2 character 0",
-    "0x80354225" : "(b) -- indicator to superstar character P2 character 1",
-    "0x803542C5" : "(b) -- indicator to superstar character P2 character 2",
-    "0x80354365" : "(b) -- indicator to superstar character P2 character 3",
-    "0x80354405" : "(b) -- indicator to superstar character P2 character 4",
-    "0x803544A5" : "(b) -- indicator to superstar character P2 character 5",
-    "0x80354545" : "(b) -- indicator to superstar character P2 character 6",
-    "0x803545E5" : "(b) -- indicator to superstar character P2 character 7",
-    "0x80354685" : "(b) -- indicator to superstar character P2 character 8"
 }

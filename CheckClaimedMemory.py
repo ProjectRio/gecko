@@ -25,9 +25,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 LEDGER = os.path.join(HERE, "ClaimedFreeMemory.h")
 
-# The free block the ledger governs (lbl_802EAF80 .. the live node at 0x802EC8F0)
-# plus the superstar bytes it also records. Literals outside these are not
-# checked: they are game objects, not claims.
+# The free block the ledger governs (lbl_802EAF80 .. the live node at 0x802EC8F0).
+# Literals outside these are not checked: they are game objects, not claims.
 CHECKED_RANGES = [(0x802EAF80, 0x802ECFC0),
                   (0x802ED140, 0x802EF140)]   # lbl_802ED140, the Letters ring
 
