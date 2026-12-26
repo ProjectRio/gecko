@@ -1,6 +1,6 @@
 name: Build
 
-# One pipeline, four stages:
+# One pipeline, five stages:
 #
 #   headers  The committed headers in Include/ are exactly what SyncFromDecomp.py
 #            produces from the decomp commit named in Include/_decomp_version.txt,
@@ -12,6 +12,10 @@ name: Build
 #            a renamed symbol, a moved struct field -- fails in the same PR that
 #            brings the new headers in.
 #
+#   versions Every code whose compiled output changed has a new version in its
+#            source file (CodeVersions.py). A pull request is compared with the
+#            branch it merges into, and main with the last dated release.
+#
 #   lists    The manifests in codelists/ are built and published as artifacts:
 #              all-codes         every code in the repo (codelists/all.json)
 #              rio-server-codes  only the codes named in codelists/rio-server.json
@@ -20,9 +24,16 @@ name: Build
 #            that names a file which has been renamed or deleted fails the run,
 #            so a code cannot silently drop out of what the server offers.
 #
-#   release  On main only: the same files become the rolling "codes-latest"
+#   release  On main only. When any code has a new version, the files are kept
+#            for good as a dated release (codes-2026.12.24) that says what
+#            changed. The same files always become the rolling "codes-latest"
 #            release, which gives the server a stable URL to read:
 #              .../releases/download/codes-latest/rio-server.json
+
+# The compiler image is pinned, here and in sync-decomp.yml, because a new
+# compiler can change what a code compiles to. The versions check can't see that:
+# it builds both sides with the same one. After moving the pin, compare the new
+# all.json with the last dated release's and bump every code that differs.
 
 on:
   push:
@@ -73,7 +84,7 @@ jobs:
   compile:
     runs-on: ubuntu-latest
     container:
-      image: devkitpro/devkitppc:latest
+      image: devkitpro/devkitppc:20261102
 
     steps:
       - name: Checkout (with CGecko)
@@ -90,11 +101,53 @@ jobs:
       - name: Build every gecko code
         run: python3 CGecko/build_all.py
 
+  versions:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkitppc:20261102
+    outputs:
+      changed: ${{ steps.release.outputs.changed }}
+
+    steps:
+      # Full history and tags: the check builds an older commit to compare with.
+      - name: Checkout (with CGecko)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Install Python
+        run: apt-get update -qq && apt-get install -y --no-install-recommends python3
+
+      # The container runs as root over a workspace the runner user owns.
+      - name: Trust the checkout
+        run: git config --global --add safe.directory '*'
+
+      # HEAD is GitHub's test merge, so its first parent is the target branch.
+      - name: Check a pull request's versions
+        if: github.event_name == 'pull_request'
+        run: python3 CodeVersions.py check --base HEAD^1
+
+      # Since the last release rather than the last push, so a change pushed
+      # without a version keeps failing until it gets one.
+      - name: Check main's versions
+        id: release
+        if: github.ref == 'refs/heads/main'
+        run: python3 CodeVersions.py check --since-release --notes changes/CHANGES.md
+
+      - name: Upload what changed
+        if: steps.release.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-changes
+          path: changes/
+          if-no-files-found: error
+
   lists:
     needs: compile
     runs-on: ubuntu-latest
     container:
-      image: devkitpro/devkitppc:latest
+      image: devkitpro/devkitppc:20261102
 
     steps:
       - name: Checkout (with CGecko)
@@ -159,7 +212,7 @@ jobs:
   # Publishing runs outside the devkitPro container: it needs no toolchain, and
   # the stock runner image is where the gh CLI lives.
   release:
-    needs: lists
+    needs: [lists, versions]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -177,6 +230,35 @@ jobs:
         with:
           name: code-lists
           path: dist
+
+      - name: Download what changed
+        if: needs.versions.outputs.changed == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: code-changes
+          path: changes
+
+      # Never replaced, so any past version of a code can still be downloaded.
+      - name: Publish a dated release
+        if: needs.versions.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          day="codes-$(date -u +%Y.%m.%d)"
+          taken="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$day" --jq '.[].ref')"
+          tag="$day"
+          n=2
+          while grep -qxF "refs/tags/$tag" <<< "$taken"; do
+            tag="$day.$n"
+            n=$((n + 1))
+          done
+          gh release create "$tag" dist/*.zip dist/*.json dist/*.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Gecko codes ${tag#codes-}" \
+            --latest=false \
+            --notes-file changes/CHANGES.md
 
       - name: Publish the rolling latest release
         env:
