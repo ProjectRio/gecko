@@ -64,7 +64,7 @@ jobs:
     if: needs.guard.outputs.skip != 'true'
     runs-on: ubuntu-latest
     container:
-      image: devkitpro/devkitppc:latest
+      image: devkitpro/devkitppc:20261102
     outputs:
       changed: ${{ steps.diff.outputs.changed }}
       build_ok: ${{ steps.build.outputs.ok }}

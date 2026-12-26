@@ -30,6 +30,11 @@ name: Build
 #            release, which gives the server a stable URL to read:
 #              .../releases/download/codes-latest/rio-server.json
 
+# The compiler image is pinned, here and in sync-decomp.yml, because a new
+# compiler can change what a code compiles to. The versions check can't see that:
+# it builds both sides with the same one. After moving the pin, compare the new
+# all.json with the last dated release's and bump every code that differs.
+
 on:
   push:
   pull_request:
@@ -79,7 +84,7 @@ jobs:
   compile:
     runs-on: ubuntu-latest
     container:
-      image: devkitpro/devkitppc:latest
+      image: devkitpro/devkitppc:20261102
 
     steps:
       - name: Checkout (with CGecko)
@@ -99,7 +104,7 @@ jobs:
   versions:
     runs-on: ubuntu-latest
     container:
-      image: devkitpro/devkitppc:latest
+      image: devkitpro/devkitppc:20261102
     outputs:
       changed: ${{ steps.release.outputs.changed }}
 
@@ -142,7 +147,7 @@ jobs:
     needs: compile
     runs-on: ubuntu-latest
     container:
-      image: devkitpro/devkitppc:latest
+      image: devkitpro/devkitppc:20261102
 
     steps:
       - name: Checkout (with CGecko)
