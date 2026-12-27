@@ -19,7 +19,7 @@ typedef struct BootMatchSpec
     u8 fieldingHand[2][9];    // 0 = right, 1 = left
     u8 superstar[2][9];       // 0 = off, 1 = on
     u8 captainOrderLoc[2];    // captain's slot in the batting order, 0-8
-    u8 logo[2];               // team logo id, 0-0x2F
+    u8 logo[2];               // team logo id, 0-0x2F; TBM_LOGO_AUTO = the game's choice
 
     u8 stadiumCursor;         // stadium-select CURSOR index (0=Mario..5=DK), not the stadium id; no Toy Field
     u8 firstBatter;           // who bats when play resumes: 0 = P1, 1 = P2 (the true home player on a bottom-of-inning boot)
@@ -43,7 +43,7 @@ typedef struct BootStateConfig
     u8 balls;              // 0-3
     u8 strikes;            // 0-2
     u8 outs;               // 0-2
-    u8 stars_p1;           // 0-5
+    u8 stars_p1;           // 0-5; TBM_STARS_AUTO = from the team's chemistry, as in a new match
     u8 stars_p2;
     u8 star_chance;        // 0 = off, 1 = star chance active
 
@@ -182,6 +182,10 @@ static inline u32 tbm_runnerRestoreInstr(int i) { return (i == 0) ? 0xB0650234 :
 #define tbm_pitcherStamina(team, i) VAR_ADDRESS(u16, 0x803535D8 + ((team) * 9 + (i)) * 0x1E)
 #define TBM_STAMINA_KEEP 0xFFFF
 
+// Left to the game, as when a match is set up in the menus
+#define TBM_LOGO_AUTO  0xFF
+#define TBM_STARS_AUTO 0xFF
+
 // The match load fetches the fielders' models for home_AwaySetting ^ 1, the team
 // that fields in a top half (challengeMapRelated: lbz r0, home_AwaySetting;
 // xori r3, r0, 1; bl practice_loadAllGraphics). A bottom-of-inning boot stages
@@ -218,6 +222,19 @@ static inline void TestBoot_RestoreFieldModelsTeam(void)
 static inline u8 TestBoot_TrueAway(const BootMatchSpec* s, const BootStateConfig* c)
 {
     return (c->apply_state && c->bottom_of_inning) ? (u8)(1 - s->firstBatter) : s->firstBatter;
+}
+
+// Works out the stars a team starts with from its chemistry with the captain, as the character
+// select screen does. initializeGame copies them into the match (or 0, if star skills are off).
+static inline void TestBoot_SetStartingStars(const BootMatchSpec* s, int team)
+{
+    for (int slot = 0; slot < 9; slot++)
+    {
+        const u8 id = s->roster[team][slot];
+        const u8* chemistry = (const u8*)&Static_Stats_Tables.characterStats[id / 9][id % 9].chemistry;
+        cursorPositions.roster.chemWCaptain[team][slot] = chemistry[s->captain[team]];
+    }
+    fn_800670A0(team);   // calcStartingChemStars
 }
 
 // Stage the predetermined match and request the swap. Runs once per session:
@@ -269,8 +286,13 @@ static inline void TestBoot_StageMatch(const BootMatchSpec* s, const BootStateCo
     // handedness / superstar are applied per batting slot in TestBoot_ApplyGameState, after the reorder
     Static_Stats_Tables.capLocationInOrder[0] = s->captainOrderLoc[0];
     Static_Stats_Tables.capLocationInOrder[1] = s->captainOrderLoc[1];
-    Static_Stats_Tables.teamName[0]           = s->logo[0];
-    Static_Stats_Tables.teamName[1]           = s->logo[1];
+    for (int team = 0; team < 2; team++)
+    {
+        // The roster chain has already picked a logo with teamLogoDetermination
+        if (s->logo[team] != TBM_LOGO_AUTO)
+            Static_Stats_Tables.teamName[team] = s->logo[team];
+        TestBoot_SetStartingStars(s, team);
+    }
 
     tbm_bgmWaitCounter = 0;
 }
@@ -322,8 +344,10 @@ static inline void TestBoot_ApplyGameState(const BootMatchSpec* s, const BootSta
         g_BallsStrikesOuts.outs       = c->outs;
         g_BallsStrikesOuts.storedOuts = c->outs;
 
-        g_GameLogic.TeamStars[0] = c->stars_p1;
-        g_GameLogic.TeamStars[1] = c->stars_p2;
+        if (c->stars_p1 != TBM_STARS_AUTO)
+            g_GameLogic.TeamStars[0] = c->stars_p1;
+        if (c->stars_p2 != TBM_STARS_AUTO)
+            g_GameLogic.TeamStars[1] = c->stars_p2;
         g_GameLogic.IsStarChance = c->star_chance;
 
         // mapping slot 0 is the pitcher copy; slots 1-9 are the batting order

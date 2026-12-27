@@ -110,7 +110,7 @@ Rosters and per-player arrays are in the game's native draft-slot order
 | battingHand/fieldingHand[2][9] | 0 = right, 1 = left                          |
 | superstar[2][9]    | 0/1                                                      |
 | captainOrderLoc[2] | captain's slot in the batting order, 0-8                 |
-| logo[2]            | team logo id, 0-0x2F                                     |
+| logo[2]            | team logo id, 0-0x2F, or `0xFF` (`TBM_LOGO_AUTO`) to keep the logo the game picks from the captain and roster (`teamLogoDetermination`) |
 | stadiumCursor      | stadium-select *cursor* index, mapped through the game's own `cursorToStadIDMapping`: 0=Mario 1=Bowser 2=Wario 3=Yoshi 4=Peach 5=DK. Toy Field is not on this table; a Toy Field boot needs the `selectRandomStadium` toy-field patch instead. Written to `g_d_GameSettings.StadiumID` (`0x800E8705`). |
 | firstBatter        | Who bats when play resumes: 0 = P1, 1 = P2. On a bottom-of-inning boot this is the true home player. The code stages the true away player (`1 - firstBatter` on a bottom boot) as `home_AwaySetting` and starts play in the bottom half; see "Starting in the bottom half". `logo[]` stays P1/P2. |
 | starSkills, innings, mercy | mercy writes `runsNeededForMercy = 10` (MSSB mercy = 10 runs); 0/off handling is unverified |
@@ -129,7 +129,8 @@ that load, so the gate is self-limiting.
 | inning             | 1-based; keep <= the spec's `innings` (a value past regulation boots into extras and the loader never stages that BGM) |
 | bottom_of_inning   | 0 top, 1 bottom; also sets `homeTeamBattingInd_fieldingTeam` / `awayTeamBattingInd_battingTeam` and `teamBatting` / `teamFielding` (see "Starting in the bottom half") |
 | score_away/home    | run totals (`g_Scores.scores[0/1].total`, `0x808928A4` / `0x808928CA`). Must equal the row sums of `inningRuns_A_H`: the game recomputes each total as the sum of its 18 innings (capped at 99) whenever a run scores. |
-| balls, strikes, outs, stars_p1/p2, star_chance | as named                     |
+| balls, strikes, outs, star_chance | as named                                  |
+| stars_p1/p2        | team stars. `0xFF` (`TBM_STARS_AUTO`) gives the team the stars a normal match would start it with; see "Starting a new match" |
 | apply_order        | 0 = leave the game's default order alone                 |
 | orderChar_A_H[2][9], orderPos_A_H[2][9] | batting order and fielding position per slot, AWAY/HOME order, current-batter-first |
 | currentBatter_A_H[2] | current batter's slot, 1-indexed                       |
@@ -155,6 +156,21 @@ land them on the wrong players.
 `g_Scores` (`GameScoresControlsStruct`, `0x808928A0`) is bound by address
 because this code touches a game-REL object while bound to the menu REL's
 symbols; `Include/Symbols` refuses to bind both (they share an arena slot).
+
+### Starting a new match
+
+The client also uses this code to start a match from two saved rosters. It
+sends the same payload with `apply_state = 1`, inning 1, no score, and `0xFF`
+for any logo or star count the game should work out itself.
+
+For `TBM_STARS_AUTO` the code fills `chemWCaptain` for each team and calls the
+game's own `calcStartingChemStars` (`0x800670A0`), which writes
+`startingChemStars[P1/P2]` (`0x803530AF`). `initializeGame` then copies those
+into `TeamStars`, or 0 when star skills are off, as it does after the menus.
+
+Checked in Bullpen against four matches drafted through the menus: booting the
+same teams as rosters gave the same starting stars, the same logos and an
+identical `inMemRoster`.
 
 ### Starting in the bottom half
 
