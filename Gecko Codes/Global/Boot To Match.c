@@ -6,6 +6,7 @@
 
 #include "Include/Rio/ForceSwapBoot.h"
 #include "Include/Rio/DupCharModelBind.h"
+#include "Include/Rio/Superstar.h"
 #include "Include/menus/yd_step.h"
 #include "Include/menus/stadium_select.h"
 
@@ -351,7 +352,11 @@ static inline void TestBoot_ApplyGameState(const BootMatchSpec* s, const BootSta
                 {
                     inMemRoster[team][i].stats.FieldingArm    = c->orderFieldHand_P1P2[team][i];
                     inMemRoster[team][i].stats.BattingStance  = c->orderBatHand_P1P2[team][i];
-                    inMemRoster[team][i].stats.UnusedBytes[0] = c->orderSuperstar_P1P2[team][i];
+
+                    // Only when it's wrong, which is once unless the menu clears the flags after us
+                    const bool starred = c->orderSuperstar_P1P2[team][i] != 0;
+                    if ((Superstar_IsStarred(team, i) != 0) != starred)
+                        Superstar_Set(team, i, starred);
                 }
             }
         }

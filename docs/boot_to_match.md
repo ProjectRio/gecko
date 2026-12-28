@@ -50,12 +50,9 @@ re-enters (returning to the menu re-boots). The order is `loadDemoMatch`'s
    Rio's HUD file reads them. Boot To Match writes the true away player to
    both `home_AwaySetting` and +0x3C, so a bottom-of-inning boot writes
    `1 - firstBatter` (see "Starting in the bottom half" below).
-9. Superstars: the team-management menu stars a character by parking
-   `aiPosSwapInputs.teamManagement_cursorPos[team]` on its slot (1-indexed) and
-   calling `transferStatsToInMemRoster(team)`. The boot drives that primitive
-   directly for slots 1..9, then parks the cursor at 0 as the menu does. This
-   must come after the roster chain so nothing overwrites it. (The Auto-Superstar
-   menu walk at `0x8005A4F4` does not fire in a force-swap boot.)
+9. Superstars: `Superstar_Set(team, slot, starred)`, after the roster chain so
+   the chain can't overwrite it. See [superstars.md](superstars.md). (The Auto
+   Superstar code hooks the batting order screen, which a force-swap boot skips.)
 10. `setPortOfEachPlayer()` derives `g_d_GameSettings.playerPorts`
     (`0x800E874C/D`) from `playerNumberByPort`; with `p2_CPU_match_code != 0` it
     takes P2's port from `playerNumberByPort[1]`.
@@ -151,8 +148,9 @@ is the pitcher copy (position 0), slots 1-9 are the batting order, `[0]` is the
 batter's index into the natural-order `inMemRoster` (which is just `i`, since
 the char hook builds `inMemRoster` in that same order) and `[1]` the position.
 Handedness/superstar are then written into `inMemRoster[team][i].stats`
-(`FieldingArm`, `BattingStance`, `UnusedBytes[0]`) after that reorder; doing it
-in position order during staging would land them on the wrong players.
+(`FieldingArm`, `BattingStance`, and `Superstar_Set` for the star flag and its
+stat bonus) after that reorder; doing it in position order during staging would
+land them on the wrong players.
 
 `g_Scores` (`GameScoresControlsStruct`, `0x808928A0`) is bound by address
 because this code touches a game-REL object while bound to the menu REL's
