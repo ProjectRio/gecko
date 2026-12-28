@@ -74,13 +74,11 @@ void InstantRandoms()
     // star skills: randomized when superstars are on, always on otherwise
     inningSetting.starSkillsSetting = (u8)(allSuperstars ? randRange_FUN_80042bf0(1, 0) : 1);
 
-    if (allSuperstars)
+    // set either way: a flag left from the last match would show a star without its bonus
+    for (int team = 0; team < 2; team++)
     {
-        for (int team = 0; team < 2; team++)
-        {
-            for (int slot = 0; slot < 9; slot++)
-                Superstar_Set(team, slot, true);
-        }
+        for (int slot = 0; slot < 9; slot++)
+            Superstar_Set(team, slot, allSuperstars != 0);
     }
 
     setPortOfEachPlayer();
