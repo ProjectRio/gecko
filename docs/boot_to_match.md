@@ -111,7 +111,7 @@ Rosters and per-player arrays are in the game's native draft-slot order
 | superstar[2][9]    | 0/1                                                      |
 | captainOrderLoc[2] | captain's slot in the batting order, 0-8                 |
 | logo[2]            | team logo id, 0-0x2F, or `0xFF` (`TBM_LOGO_AUTO`) to keep the logo the game picks from the captain and roster (`teamLogoDetermination`) |
-| stadiumCursor      | stadium-select *cursor* index, mapped through the game's own `cursorToStadIDMapping`: 0=Mario 1=Bowser 2=Wario 3=Yoshi 4=Peach 5=DK. Toy Field is not on this table; a Toy Field boot needs the `selectRandomStadium` toy-field patch instead. Written to `g_d_GameSettings.StadiumID` (`0x800E8705`). |
+| stadiumCursor      | stadium-select *cursor* index, mapped through the game's own `cursorToStadIDMapping`: 0=Mario 1=Peach 2=Wario 3=Yoshi 4=DK 5=Bowser. Toy Field is not on this table; a Toy Field boot needs the `selectRandomStadium` toy-field patch instead. Written to `g_d_GameSettings.StadiumID` (`0x800E8705`). |
 | firstBatter        | Who bats when play resumes: 0 = P1, 1 = P2. On a bottom-of-inning boot this is the true home player. The code stages the true away player (`1 - firstBatter` on a bottom boot) as `home_AwaySetting` and starts play in the bottom half; see "Starting in the bottom half". `logo[]` stays P1/P2. |
 | starSkills, innings, mercy | mercy writes `runsNeededForMercy = 10` (MSSB mercy = 10 runs); 0/off handling is unverified |
 | isCpuMatch         | 1 = P1 vs CPU (P2 is the CPU). Bullpen's `bullpen.boot_check` checks top and bottom boots with the human away, home, and against a second human, through a half change: who pitches and bats, the batter, the pitcher and every fielder (logic and models). |

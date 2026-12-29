@@ -21,7 +21,7 @@ typedef struct BootMatchSpec
     u8 captainOrderLoc[2];    // captain's slot in the batting order, 0-8
     u8 logo[2];               // team logo id, 0-0x2F; TBM_LOGO_AUTO = the game's choice
 
-    u8 stadiumCursor;         // stadium-select CURSOR index (0=Mario..5=DK), not the stadium id; no Toy Field
+    u8 stadiumCursor;         // stadium-select CURSOR index (0=Mario..5=Bowser), not the stadium id; no Toy Field
     u8 firstBatter;           // who bats when play resumes: 0 = P1, 1 = P2 (the true home player on a bottom-of-inning boot)
     u8 starSkills;            // 0 = off, 1 = on
     u8 innings;               // actual inning count
@@ -107,7 +107,7 @@ static const BootMatchPayload boot_payload =
         .superstar        = { { 1,0,0,0,1,0,0,0,0 }, { 0,1,0,0,0,0,0,0,1 } },
         .captainOrderLoc  = { 3, 6 },   // captains bat 4th (P1) and 7th (P2)
         .logo             = { 5, 12 },
-        .stadiumCursor    = 3,      // 0=Mario 1=Bowser 2=Wario 3=Yoshi 4=Peach 5=DK
+        .stadiumCursor    = 3,      // 0=Mario 1=Peach 2=Wario 3=Yoshi 4=DK 5=Bowser
         .firstBatter      = 1,      // P2 bats first
         .starSkills       = 1,      // ON
         .innings          = 5,
