@@ -8,6 +8,7 @@
 #include "Include/Dolphin/pad.h"
 #include "Include/Unknown/mb_subfunc.h"
 #include "Include/musyx/musyx.h"
+#include "Include/text/text.h"
 #include "Include/Rio/MenuScene.h"
 
 #define NUM_TEAMS              2
@@ -24,6 +25,34 @@
 // Team management records; each has one per team
 #define REC_TEAM_NAME          0x8
 #define REC_TEAM_LOGO          0xC
+
+// The scrolling text's first line, "Select batting order.", which the screen's title also says.
+// The new line fills that string exactly.
+#define MENU_TEXT_BANK         0
+#define TICKER_STRING          252
+#define UPPER(c)               ((c) - '!')     // also digits and punctuation
+#define LOWER(c)               ((c) - 'a' + 62)
+#define SPACE                  0x4002
+#define GAP                    0x4003
+#define END                    0x4000
+#define OPEN_QUOTE             0x8057
+#define CLOSE_QUOTE            0x8058
+
+static const u16 SWAP_TICKER[] = {             // Press "Start" to swap captain.
+    UPPER('P'), LOWER('r'), LOWER('e'), LOWER('s'), LOWER('s'), SPACE,
+    OPEN_QUOTE, UPPER('S'), LOWER('t'), LOWER('a'), LOWER('r'), LOWER('t'), CLOSE_QUOTE, SPACE,
+    LOWER('t'), LOWER('o'), SPACE, LOWER('s'), LOWER('w'), LOWER('a'), LOWER('p'), SPACE,
+    LOWER('c'), LOWER('a'), LOWER('p'), LOWER('t'), LOWER('a'), LOWER('i'), LOWER('n'), UPPER('.'), GAP, END,
+};
+
+static void SetTickerText(void)
+{
+    u16* text = screenTextArray.textBanks[MENU_TEXT_BANK]->strings[TICKER_STRING] + 1;     // after its colour code
+    if (text[0] != UPPER('S'))
+        return;         // already set
+    for (int i = 0; i < (int)LEN(SWAP_TICKER); i++)
+        text[i] = SWAP_TICKER[i];
+}
 
 static bool IsAllowedCaptain(int charID)
 {
@@ -101,12 +130,14 @@ void CaptainSwapBattingOrder(void)
 }
 
 // teamManagementGraphics_steadyState, each frame: the screen sets its team name and logo
-// only when it is built.
+// only when it is built. The scrolling text is set here too.
 CGECKO(CaptainSwapBattingOrderLogo, .address = 0x800601AC, .instruction = "mr r29, r30");
 void CaptainSwapBattingOrderLogo(void)
 {
     if (g_d_GameSettings._06 == REL_IN_MATCH)
         return;
+
+    SetTickerText();
 
     u32 node = MS_CURRENT_NODE;
     for (int team = 0; team < NUM_TEAMS; team++)

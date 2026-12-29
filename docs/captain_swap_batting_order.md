@@ -30,12 +30,24 @@ isn't one of the 12 captains (`captainIDMappings`), when the cursor is on OK, wh
 a character is picked up and while the player profile is open. A confirmed team
 ignores Start. The code does nothing in Challenge mode or in the pause menu.
 
+## Scrolling text
+
+The text along the bottom says `Press "Start" to swap captain.` in place of
+`Select batting order.`, which the screen's title also says. That is string 252 of
+the menu text bank (`screenTextArray.textBanks[0]`), the first of the six
+(252-257) the exhibition batting order screen shows. Challenge mode and the pause
+menu have their own.
+
+The new line is as long as the string it replaces, with its colour code and one of
+its ten trailing gaps kept, so it doesn't touch the next string. The code writes it
+only while the original is there, through the bank's string table.
+
 ## Hooks
 
 | site | function | why there |
 | ---- | -------- | --------- |
 | `0x800462B4` | `teamManagement_takeInputs` | the function has settled which team this pad edits (r28), and r3 holds its new presses. It has already returned if the cursor is locked |
-| `0x800601AC` | `teamManagementGraphics_steadyState`, after its prologue | the screen sets records `0x8 + team` (name) and `0xC + team` (logo) to `teamName` only when it is built. This keeps them in step |
+| `0x800601AC` | `teamManagementGraphics_steadyState`, after its prologue | the screen sets records `0x8 + team` (name) and `0xC + team` (logo) to `teamName` only when it is built. This keeps them in step, and sets the scrolling text |
 
 ## Working with other codes
 
