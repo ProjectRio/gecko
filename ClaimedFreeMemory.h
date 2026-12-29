@@ -14,6 +14,8 @@
     // pointer-looking data (e.g. a word reading 0x80000000, another 0x803Cxxxx) -- do not claim
     // anything past ~0x802EB7FF without re-verifying live in the specific screen you care about.
 
+    "0x802EB7F4" : "(w) -- Toy Field Stadium: 1 while Toy Field is the picked stop on the stadium select screen, else 0",
+
     "0x802EBF8C" : "(w) -- GameID",
     "0x802EBF91" : "(b) -- Initialize stored port info for P1",
     "0x802EBF92" : "(b) -- initialize stored port info for PX",
