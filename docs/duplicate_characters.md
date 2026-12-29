@@ -102,7 +102,9 @@ off: the stock values come back with the next table load from disc.
 
 (Author: Nuche17.)
 
-A team can draft several copies of its captain. `setCaptainLocInRoster`
+A captain can't be picked twice in the draft, because they are marked taken. A team
+still ends up with several copies of its captain when a captain swap picks a character
+it already has copies of, in Instant Randoms, or with No Captains. `setCaptainLocInRoster`
 (`0x80069854`) works out the captain's slot when the batting order screen closes and
 in force-swap boots. Its loop has no `break`, so in the stock game the LAST copy in
 the batting order is always the captain.
