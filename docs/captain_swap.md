@@ -33,16 +33,37 @@ Not yet typed in the decomp (`lbl_2_bss_F468` / `menuCursors`):
 | `0x80750C48 + 4*team`  | s32 cursor position on the character grid (0..8 = a roster slot) |
 | `0x80750C89 + team`    | byte, cursor is on the bottom half of the screen     |
 | `0x80750C8D + team`    | byte, a player profile is being shown                |
-| `0x803530EC`           | word passed as the first argument of `teamSelectionSetChemStars` (Static_Stats_Tables + 0x474C) |
+| `0x803530EC`           | the team-select scene node, first argument of `teamSelectionSetChemStars` (Static_Stats_Tables + 0x474C) |
 
-The captain background is a texture override on UI records 176 (team 0) and
-177 (team 1) of `menuGraphicsStructures` (`0x8039C3E0`, 0xC0-byte records):
-`textureOverride[1]` at record offset 0xAE, so `0x803A488E + 0xC0*team`.
+The captain background is `textureOverride[1]` (record offset 0xAE) of the UI
+records behind handles 0x89 (team 0) and 0x8A (team 1) of the team-select
+scene. The word at `0x803530EC` is that scene's node, so
+`MS_Record(scene, 0x89 + team)` finds the record, as the game does.
+
+Don't address these records by pool index. They are usually 176 and 177 of
+`menuGraphicsStructures`, but records are handed out first-free, so anything
+still holding some when the scene is built moves them. Boot To Main Menu's
+memory card dialog does that for about a second after the menu appears: enter
+Exhibition in that time and the backgrounds are 9 records higher.
 
 Everything else is typed: `cursorPositions.roster` (`rosterCharID`,
 `positionSwapMapping`, `chemWCaptain`), `Static_Stats_Tables.captainSelectedID`,
 `Static_Stats_Tables.characterStats[cap].chemistry`, `captainIDMappings`
 (the 12 allowed captains at `0x80108ED0`).
+
+## Ticker text
+
+The hook runs every frame of the team select screen, so it also changes the
+text that scrolls along the bottom to say that Start swaps captains. The
+strings are in the menu text bank (`screenTextArray.textBanks[0]`), in two
+copies: 245-251, and 437-445 once a superstar is unlocked.
+
+The new line replaces the sentence about Random, which is two strings that sit
+next to each other in memory: 246 and 247, or 438 and 439. It goes after the
+first string's 7 colour and spacing codes. It is two codes longer than the
+text it replaces, so it ends inside the second string and leaves that blank.
+The write goes through the bank's string table, not a fixed address (the old
+asm version's client build wrote to `0x80515E52`, which is string 438).
 
 ## Sounds
 

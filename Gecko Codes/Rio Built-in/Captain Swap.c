@@ -11,6 +11,8 @@
 #include "Include/Unknown/File_0x800625a4.h"
 #include "Include/Unknown/File_0x80034e20.h"
 #include "Include/musyx/musyx.h"
+#include "Include/Rio/MenuScene.h"
+#include "Include/text/text.h"
 #include "Include/Dolphin/pad.h"
 
 // menus.rel character-select state (decomp: menuCursors / lbl_2_bss_F468, not yet typed)
@@ -19,7 +21,9 @@
 #define CharSelectShowingProfile(team) VAR_ADDRESS(u8, 0x80750C8D + (team))
 #define ChemStarsArg                  VAR_ADDRESS(int, 0x803530EC)      // Static_Stats_Tables + 0x474C
 #define MenuSoundVolumes              ((u8*)0x800EFBA4)                 // lbl_800EFBA4
-#define CaptainBackground(team)       (((UIRecord*)0x8039C3E0)[176 + (team)].textureOverride[1])
+// The pool index of these records varies, so always go through the scene's handles.
+#define CAPTAIN_BACKGROUND_HANDLE     0x89                              // team 0; team 1 is the next one
+#define CaptainBackground(team)       MS_OVERRIDE(MS_Record(ChemStarsArg, CAPTAIN_BACKGROUND_HANDLE + (team)), 1)
 
 #define CAPTAIN_CURSOR_SLOTS   9
 #define CAPTAIN_LIST_LEN       12
@@ -33,6 +37,35 @@ static const struct { u8 charID; u16 texture; } CAPTAIN_BACKGROUNDS[] = {
     { CHAR_ID_DAISY,    0x5C }, { CHAR_ID_BIRDO,   0x5E }, { CHAR_ID_WALUIGI, 0x5D },
     { CHAR_ID_DIDDY,    0x5F }, { CHAR_ID_WARIO,   0x57 }, { CHAR_ID_BOWSERJR, 0x60 },
 };
+
+// The team select ticker's sentence about Random is two strings of the menu text bank. This line replaces
+// the first after its colour and spacing codes, and ends inside the second, which leaves that one blank.
+#define MENU_TEXT_BANK         0
+#define TICKER_STRING          246             // then 247
+#define TICKER_STRING_SUPERSTARS 438           // then 439; the ticker once a superstar is unlocked
+#define TICKER_PREFIX_LEN      7
+#define UPPER(c)               ((c) - '!')     // also digits and punctuation
+#define LOWER(c)               ((c) - 'a' + 62)
+#define SPACE                  0x4002
+#define END                    0x4000
+#define OPEN_QUOTE             0x8057
+#define CLOSE_QUOTE            0x8058
+
+static const u16 SWAP_TICKER[] = {             // Press "Start" to swap captain.
+    UPPER('P'), LOWER('r'), LOWER('e'), LOWER('s'), LOWER('s'), SPACE,
+    OPEN_QUOTE, UPPER('S'), LOWER('t'), LOWER('a'), LOWER('r'), LOWER('t'), CLOSE_QUOTE, SPACE,
+    LOWER('t'), LOWER('o'), SPACE, LOWER('s'), LOWER('w'), LOWER('a'), LOWER('p'), SPACE,
+    LOWER('c'), LOWER('a'), LOWER('p'), LOWER('t'), LOWER('a'), LOWER('i'), LOWER('n'), UPPER('.'), SPACE, END,
+};
+
+static void SetTickerText(int string)
+{
+    u16* text = screenTextArray.textBanks[MENU_TEXT_BANK]->strings[string] + TICKER_PREFIX_LEN;
+    if (text[0] == SWAP_TICKER[0])
+        return;
+    for (int i = 0; i < (int)LEN(SWAP_TICKER); i++)
+        text[i] = SWAP_TICKER[i];
+}
 
 static u16 BackgroundFor(u8 charID)
 {
@@ -111,6 +144,9 @@ void CaptainSwap(void)
     register unsigned int _sp __asm__("r30");
     u32 newInput = *(volatile u32*)(_sp + 0x8 + ((30 - 3) << 2));
     int team     = *(volatile int*)(_sp + 0x8 + ((27 - 3) << 2));
+
+    SetTickerText(TICKER_STRING);
+    SetTickerText(TICKER_STRING_SUPERSTARS);
 
     if (!(newInput & PAD_BUTTON_START))
         return;
