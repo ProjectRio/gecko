@@ -39,8 +39,9 @@ ignores Start. The code does nothing in Challenge mode or in the pause menu.
 
 ## Working with other codes
 
-- **Captain Placement**: the crown follows the swap, because both use
+- **Captain Placement** keeps the copy Start was pressed on, because both use
   `capLocationInOrder`. Without it, the stock game gives the captaincy to the LAST
   copy when the team has duplicates of the new captain.
+- **Captain Crown** marks the new captain.
 - **Team Stars on Batting Order** shows the new star count.
 - **Captain Swap** is the draft's version. They don't share any hooks.
