@@ -51,9 +51,9 @@ only while the original is there, through the bank's string table.
 
 ## Working with other codes
 
-- **Captain Placement** keeps the copy Start was pressed on, because both use
-  `capLocationInOrder`. Without it, the stock game gives the captaincy to the LAST
-  copy when the team has duplicates of the new captain.
+- **Duplicate Characters** keeps the copy Start was pressed on, because both use
+  `capLocationInOrder`. Without it a team can't have two copies of a character, so
+  there is only one to pick.
 - **Captain Crown** marks the new captain.
 - **Team Stars on Batting Order** shows the new star count.
 - **Captain Swap** is the draft's version. They don't share any hooks.

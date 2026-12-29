@@ -78,7 +78,7 @@ Only exhibition games get it. The gauge is also used in practice and Challenge.
 
 ## Working with other codes
 
-- **Captain Placement** and **First Duplicate Is Captain** change which copy
-  `setCaptainLocInRoster` picks, so the crown follows them.
+- **Duplicate Characters** replaces `setCaptainLocInRoster` to choose which copy of the
+  captain is the captain, so the crown follows its choice.
 - **Captain Swap on Batting Order** changes the captain's character, and the crown
-  moves to them. Without Captain Placement, that is the last copy.
+  moves to them, on the copy Start was pressed on.
