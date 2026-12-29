@@ -2,7 +2,7 @@
 # Fix Dixie's Dive
 ###########################################################*/
 // Author: VicklessFalcon
-#include "Include/C3/unktypes.h"
+#include "Include/types.h"
 #include "Include/C3/anim.h"
 
 // The game moves a diving fielder to the catch spot. From the catch on, the dive animation's
@@ -22,6 +22,15 @@
 #define QUANTIZE_S16_14 0x3E
 #define QUANTIZE_S16_11 0x3B
 #define QUANTIZE_SHIFT  3
+
+// C3/unktypes.h has this, but it also includes the GX headers, and GCC 14 and up won't build those.
+struct KeyFrame
+{
+    /* 0x0 */ f32 time;
+    /* 0x4 */ char* setting;
+    /* 0x8 */ char* interpolation;
+};
+_Static_assert(sizeof(struct KeyFrame) == 0xC, "KeyFrame is the wrong size");
 
 typedef struct HipPose
 {
