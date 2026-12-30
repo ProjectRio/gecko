@@ -179,6 +179,9 @@ static const BootMatchPayload boot_payload =
 #define TBM_PHASE_STAGED 1   // boot match is loading / its state is being applied
 #define TBM_PHASE_DONE   2   // handed off; never touch the game again this session
 
+// g_AiLogic.aiLevelScaled: each side's CPU level on a 0-255 scale (_46 and _47 in our headers)
+#define tbm_aiLevelScaled(side) VAR_ADDRESS(u8, 0x80892B2A + (side))
+
 // Runner-on-base staging (1B/2B/3B); the clear instruction is nop'd during the load and restored after.
 #define tbm_runnerRosterLoc(i)  VAR_ADDRESS(u16,  0x8088F04C + (i) * 0x154)
 #define tbm_runnerCharID(i)     VAR_ADDRESS(u16,  0x8088F04E + (i) * 0x154)
@@ -366,8 +369,14 @@ static inline void TestBoot_ApplyGameState(const BootMatchSpec* s, const BootSta
         const u8 trueAway = TestBoot_TrueAway(s, c);
         for (int team = 0; team < 2; team++)
         {
-            if (g_GameLogic.teamIsCPU[team] && c->cpuLevel_P1P2[team] != TBM_CPU_LEVEL_KEEP)
-                g_GameLogic.AIDifficulty0Special3Weak[team ^ trueAway] = c->cpuLevel_P1P2[team];
+            const u8 level = c->cpuLevel_P1P2[team];
+            if (g_GameLogic.teamIsCPU[team] && level != TBM_CPU_LEVEL_KEEP)
+            {
+                g_GameLogic.AIDifficulty0Special3Weak[team ^ trueAway] = level;
+                // initializeAIConstants works this out once, before the line above can run. The
+                // CPU's batting, fielding and throwing times come from it.
+                tbm_aiLevelScaled(team ^ trueAway) = level * U8_MAX / 4;
+            }
         }
 
         // mapping slot 0 is the pitcher copy; slots 1-9 are the batting order
