@@ -19,9 +19,9 @@ typedef struct BootMatchSpec
     u8 fieldingHand[2][9];    // 0 = right, 1 = left
     u8 superstar[2][9];       // 0 = off, 1 = on
     u8 captainOrderLoc[2];    // captain's slot in the batting order, 0-8
-    u8 logo[2];               // team logo id, 0-0x2F
+    u8 logo[2];               // team logo id, 0-0x2F; TBM_LOGO_AUTO = the game's choice
 
-    u8 stadiumCursor;         // stadium-select CURSOR index (0=Mario..5=DK), not the stadium id; no Toy Field
+    u8 stadiumCursor;         // stadium-select CURSOR index (0=Mario..5=Bowser), not the stadium id; 6 = Toy Field, which has no cursor
     u8 firstBatter;           // who bats when play resumes: 0 = P1, 1 = P2 (the true home player on a bottom-of-inning boot)
     u8 starSkills;            // 0 = off, 1 = on
     u8 innings;               // actual inning count
@@ -43,7 +43,7 @@ typedef struct BootStateConfig
     u8 balls;              // 0-3
     u8 strikes;            // 0-2
     u8 outs;               // 0-2
-    u8 stars_p1;           // 0-5
+    u8 stars_p1;           // 0-5; TBM_STARS_AUTO = from the team's chemistry, as in a new match
     u8 stars_p2;
     u8 star_chance;        // 0 = off, 1 = star chance active
 
@@ -79,6 +79,11 @@ typedef struct BootStateConfig
     // Team hits shown on the scoreboard (g_Scores.hits[team].total), AWAY/HOME.
     // Per-inning hits are left alone: only the totals are displayed.
     u16 hits_A_H[2];
+
+    u8 cpuVsCpu;              // 1 = the CPU plays both teams, whoever is registered as a player
+    // How well the CPU plays each team, P1/P2-indexed: 0 = Special, 1 = Strong, 2 = Normal,
+    // 3 = Weak. Only used for the CPU's teams. TBM_CPU_LEVEL_KEEP leaves the menu's level.
+    u8 cpuLevel_P1P2[2];
 } BootStateConfig;
 
 // The Rio client patches this blob in place by scanning for `magic`; any layout
@@ -87,10 +92,11 @@ typedef struct BootMatchPayload
 {
     u32            magic;      // BOOT_PAYLOAD_MAGIC ('RIOB')
     BootMatchSpec   spec;       // payload offset 4
-    BootStateConfig config;     // payload offset 90 (spec is 85 B + 1 pad for u16 align); 336 B in all
+    BootStateConfig config;     // payload offset 90 (spec is 85 B + 1 pad for u16 align); 340 B in all
 } BootMatchPayload;
 
 #define BOOT_PAYLOAD_MAGIC 0x52494F42  /* 'RIOB' */
+#define TBM_CPU_LEVEL_KEEP 0xFF
 
 static const BootMatchPayload boot_payload =
 {
@@ -107,7 +113,7 @@ static const BootMatchPayload boot_payload =
         .superstar        = { { 1,0,0,0,1,0,0,0,0 }, { 0,1,0,0,0,0,0,0,1 } },
         .captainOrderLoc  = { 3, 6 },   // captains bat 4th (P1) and 7th (P2)
         .logo             = { 5, 12 },
-        .stadiumCursor    = 3,      // 0=Mario 1=Bowser 2=Wario 3=Yoshi 4=Peach 5=DK
+        .stadiumCursor    = 3,      // 0=Mario 1=Peach 2=Wario 3=Yoshi 4=DK 5=Bowser
         .firstBatter      = 1,      // P2 bats first
         .starSkills       = 1,      // ON
         .innings          = 5,
@@ -153,6 +159,8 @@ static const BootMatchPayload boot_payload =
         // placeholder line score: rows sum to score_away (8) / score_home (3)
         .inningRuns_A_H = { { 2, 0, 6 }, { 1, 2 } },
         .hits_A_H = { 10, 5 },
+        .cpuVsCpu = 0,
+        .cpuLevel_P1P2 = { TBM_CPU_LEVEL_KEEP, TBM_CPU_LEVEL_KEEP },
     },
 };
 
@@ -171,16 +179,26 @@ static const BootMatchPayload boot_payload =
 #define TBM_PHASE_STAGED 1   // boot match is loading / its state is being applied
 #define TBM_PHASE_DONE   2   // handed off; never touch the game again this session
 
+// g_AiLogic.aiLevelScaled: each side's CPU level on a 0-255 scale (_46 and _47 in our headers)
+#define tbm_aiLevelScaled(side) VAR_ADDRESS(u8, 0x80892B2A + (side))
+
 // Runner-on-base staging (1B/2B/3B); the clear instruction is nop'd during the load and restored after.
+// Both go through PatchInstruction_Conditional: without its cache flush, the nops can keep running
+// after the restore, and every half-inning then starts with the last one's runners on base.
 #define tbm_runnerRosterLoc(i)  VAR_ADDRESS(u16,  0x8088F04C + (i) * 0x154)
 #define tbm_runnerCharID(i)     VAR_ADDRESS(u16,  0x8088F04E + (i) * 0x154)
-#define tbm_runnerClearInstr(i) VAR_ADDRESS(u32, 0x806C9420 + (i) * 0x30)
+#define tbm_runnerClearAddr(i)  (0x806C9420 + (i) * 0x30)
+#define TBM_NOP                 0x60000000
 static inline u32 tbm_runnerRestoreInstr(int i) { return (i == 0) ? 0xB0650234 : 0xB06500E0; }
 
 // PitcherStats_P1_P2[team][rosterID].stamina (u16 at +0x10 of the 0x1E-byte entry). The ASM
 // header doesn't name the field; initializeStats() resets it to 10 during the load.
 #define tbm_pitcherStamina(team, i) VAR_ADDRESS(u16, 0x803535D8 + ((team) * 9 + (i)) * 0x1E)
 #define TBM_STAMINA_KEEP 0xFFFF
+
+// Left to the game, as when a match is set up in the menus
+#define TBM_LOGO_AUTO  0xFF
+#define TBM_STARS_AUTO 0xFF
 
 // The match load fetches the fielders' models for home_AwaySetting ^ 1, the team
 // that fields in a top half (challengeMapRelated: lbz r0, home_AwaySetting;
@@ -220,6 +238,19 @@ static inline u8 TestBoot_TrueAway(const BootMatchSpec* s, const BootStateConfig
     return (c->apply_state && c->bottom_of_inning) ? (u8)(1 - s->firstBatter) : s->firstBatter;
 }
 
+// Works out the stars a team starts with from its chemistry with the captain, as the character
+// select screen does. initializeGame copies them into the match (or 0, if star skills are off).
+static inline void TestBoot_SetStartingStars(const BootMatchSpec* s, int team)
+{
+    for (int slot = 0; slot < 9; slot++)
+    {
+        const u8 id = s->roster[team][slot];
+        const u8* chemistry = (const u8*)&Static_Stats_Tables.characterStats[id / 9][id % 9].chemistry;
+        cursorPositions.roster.chemWCaptain[team][slot] = chemistry[s->captain[team]];
+    }
+    fn_800670A0(team);   // calcStartingChemStars
+}
+
 // Stage the predetermined match and request the swap. Runs once per session:
 // the caller only stages from TBM_PHASE_IDLE.
 static inline void TestBoot_StageMatch(const BootMatchSpec* s, const BootStateConfig* c)
@@ -248,7 +279,10 @@ static inline void TestBoot_StageMatch(const BootMatchSpec* s, const BootStateCo
 
     ForceSwap_StageRosterKeepPositions();
 
-    g_d_GameSettings.StadiumID = (u8)cursorToStadIDMapping[s->stadiumCursor];
+    // The game's table has only the six stadiums on the menu
+    g_d_GameSettings.StadiumID = (s->stadiumCursor == STADIUM_ID_TOY_FIELD)
+                                     ? STADIUM_ID_TOY_FIELD
+                                     : (u8)cursorToStadIDMapping[s->stadiumCursor];
 
     // The true sides, even when the home player bats first: match_main builds
     // homeTeamInd and the CPU control flags (pitcherAIInd, batterAIInd, ...) from
@@ -266,11 +300,20 @@ static inline void TestBoot_StageMatch(const BootMatchSpec* s, const BootStateCo
 
     setPortOfEachPlayer();
 
+    // After the ports, which it would change. match_main reads it to give the CPU both teams.
+    if (c->cpuVsCpu)
+        g_d_GameSettings.p2_CPU_match_code = P2_CPU_CODE_CPU_VS_CPU;
+
     // handedness / superstar are applied per batting slot in TestBoot_ApplyGameState, after the reorder
     Static_Stats_Tables.capLocationInOrder[0] = s->captainOrderLoc[0];
     Static_Stats_Tables.capLocationInOrder[1] = s->captainOrderLoc[1];
-    Static_Stats_Tables.teamName[0]           = s->logo[0];
-    Static_Stats_Tables.teamName[1]           = s->logo[1];
+    for (int team = 0; team < 2; team++)
+    {
+        // The roster chain has already picked a logo with teamLogoDetermination
+        if (s->logo[team] != TBM_LOGO_AUTO)
+            Static_Stats_Tables.teamName[team] = s->logo[team];
+        TestBoot_SetStartingStars(s, team);
+    }
 
     tbm_bgmWaitCounter = 0;
 }
@@ -322,9 +365,25 @@ static inline void TestBoot_ApplyGameState(const BootMatchSpec* s, const BootSta
         g_BallsStrikesOuts.outs       = c->outs;
         g_BallsStrikesOuts.storedOuts = c->outs;
 
-        g_GameLogic.TeamStars[0] = c->stars_p1;
-        g_GameLogic.TeamStars[1] = c->stars_p2;
+        if (c->stars_p1 != TBM_STARS_AUTO)
+            g_GameLogic.TeamStars[0] = c->stars_p1;
+        if (c->stars_p2 != TBM_STARS_AUTO)
+            g_GameLogic.TeamStars[1] = c->stars_p2;
         g_GameLogic.IsStarChance = c->star_chance;
+
+        // Levels are by side, and the game gives a person's team a level of its own
+        const u8 trueAway = TestBoot_TrueAway(s, c);
+        for (int team = 0; team < 2; team++)
+        {
+            const u8 level = c->cpuLevel_P1P2[team];
+            if (g_GameLogic.teamIsCPU[team] && level != TBM_CPU_LEVEL_KEEP)
+            {
+                g_GameLogic.AIDifficulty0Special3Weak[team ^ trueAway] = level;
+                // initializeAIConstants works this out once, before the line above can run. The
+                // CPU's batting, fielding and throwing times come from it.
+                tbm_aiLevelScaled(team ^ trueAway) = level * U8_MAX / 4;
+            }
+        }
 
         // mapping slot 0 is the pitcher copy; slots 1-9 are the batting order
         if (c->apply_order)
@@ -374,9 +433,9 @@ static inline void TestBoot_ApplyGameState(const BootMatchSpec* s, const BootSta
         {
             if (c->runner_present[i])
             {
-                tbm_runnerRosterLoc(i)  = c->runner_rosterLoc[i];
-                tbm_runnerCharID(i)     = c->runner_charID[i];
-                tbm_runnerClearInstr(i) = 0x60000000; // nop
+                tbm_runnerRosterLoc(i) = c->runner_rosterLoc[i];
+                tbm_runnerCharID(i)    = c->runner_charID[i];
+                PatchInstruction_Conditional(tbm_runnerClearAddr(i), tbm_runnerRestoreInstr(i), TBM_NOP);
             }
         }
         return;
@@ -387,7 +446,7 @@ static inline void TestBoot_ApplyGameState(const BootMatchSpec* s, const BootSta
     for (int i = 0; i < 3; i++)
     {
         if (c->runner_present[i])
-            tbm_runnerClearInstr(i) = tbm_runnerRestoreInstr(i);
+            PatchInstruction_Conditional(tbm_runnerClearAddr(i), TBM_NOP, tbm_runnerRestoreInstr(i));
     }
 
     // hold the BGM override until the game picks the stadium track
@@ -409,6 +468,12 @@ void TestNewBootMatch()
     const BootStateConfig* c = &boot_payload.config;
     OPAQUE_PTR(s);
     OPAQUE_PTR(c);
+
+    // Challenge never resets this between matches, and its team management crashes on it
+    if (c->cpuVsCpu && g_MenuControl.rel != FORCESWAP_REL_GAME &&
+        g_d_GameSettings.GameModeSelected == GAME_TYPE_CHALLENGE &&
+        g_d_GameSettings.p2_CPU_match_code == P2_CPU_CODE_CPU_VS_CPU)
+        g_d_GameSettings.p2_CPU_match_code = P2_CPU_CODE_1_PLAYER_GAME;
 
     if (tbm_bootPhase == TBM_PHASE_DONE)
         return;

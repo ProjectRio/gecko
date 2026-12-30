@@ -94,8 +94,9 @@ gecko code from a HUD file: it scans the compiled code for the magic `'RIOB'`
   client's byte patching silently stops applying.
 
 Payload layout: `magic` at 0, `spec` at 4 (85 bytes + 1 pad), `config` at 90
-(246 bytes; `stamina_P1P2` at payload 224, `inningRuns_A_H` at 260, `hits_A_H`
-at 332). 336 bytes in all, so the C0's PIC `bl` is `0x48000155` (336 + 4).
+(249 bytes; `stamina_P1P2` at payload 224, `inningRuns_A_H` at 260, `hits_A_H`
+at 332, `cpuVsCpu` at 336, `cpuLevel_P1P2` at 337). 340 bytes in all, so the
+C0's PIC `bl` is `0x48000159` (340 + 4).
 New fields go at the END of `BootStateConfig` so existing offsets never move.
 
 ### BootMatchSpec
@@ -110,8 +111,8 @@ Rosters and per-player arrays are in the game's native draft-slot order
 | battingHand/fieldingHand[2][9] | 0 = right, 1 = left                          |
 | superstar[2][9]    | 0/1                                                      |
 | captainOrderLoc[2] | captain's slot in the batting order, 0-8                 |
-| logo[2]            | team logo id, 0-0x2F                                     |
-| stadiumCursor      | stadium-select *cursor* index, mapped through the game's own `cursorToStadIDMapping`: 0=Mario 1=Bowser 2=Wario 3=Yoshi 4=Peach 5=DK. Toy Field is not on this table; a Toy Field boot needs the `selectRandomStadium` toy-field patch instead. Written to `g_d_GameSettings.StadiumID` (`0x800E8705`). |
+| logo[2]            | team logo id, 0-0x2F, or `0xFF` (`TBM_LOGO_AUTO`) to keep the logo the game picks from the captain and roster (`teamLogoDetermination`) |
+| stadiumCursor      | stadium-select *cursor* index, mapped through the game's own `cursorToStadIDMapping`: 0=Mario 1=Peach 2=Wario 3=Yoshi 4=DK 5=Bowser. 6 is Toy Field, which has no cursor and isn't in the table, so it's used as the stadium id as it is. Written to `g_d_GameSettings.StadiumID` (`0x800E8705`). |
 | firstBatter        | Who bats when play resumes: 0 = P1, 1 = P2. On a bottom-of-inning boot this is the true home player. The code stages the true away player (`1 - firstBatter` on a bottom boot) as `home_AwaySetting` and starts play in the bottom half; see "Starting in the bottom half". `logo[]` stays P1/P2. |
 | starSkills, innings, mercy | mercy writes `runsNeededForMercy = 10` (MSSB mercy = 10 runs); 0/off handling is unverified |
 | isCpuMatch         | 1 = P1 vs CPU (P2 is the CPU). Bullpen's `bullpen.boot_check` checks top and bottom boots with the human away, home, and against a second human, through a half change: who pitches and bats, the batter, the pitcher and every fielder (logic and models). |
@@ -129,7 +130,8 @@ that load, so the gate is self-limiting.
 | inning             | 1-based; keep <= the spec's `innings` (a value past regulation boots into extras and the loader never stages that BGM) |
 | bottom_of_inning   | 0 top, 1 bottom; also sets `homeTeamBattingInd_fieldingTeam` / `awayTeamBattingInd_battingTeam` and `teamBatting` / `teamFielding` (see "Starting in the bottom half") |
 | score_away/home    | run totals (`g_Scores.scores[0/1].total`, `0x808928A4` / `0x808928CA`). Must equal the row sums of `inningRuns_A_H`: the game recomputes each total as the sum of its 18 innings (capped at 99) whenever a run scores. |
-| balls, strikes, outs, stars_p1/p2, star_chance | as named                     |
+| balls, strikes, outs, star_chance | as named                                  |
+| stars_p1/p2        | team stars. `0xFF` (`TBM_STARS_AUTO`) gives the team the stars a normal match would start it with; see "Starting a new match" |
 | apply_order        | 0 = leave the game's default order alone                 |
 | orderChar_A_H[2][9], orderPos_A_H[2][9] | batting order and fielding position per slot, AWAY/HOME order, current-batter-first |
 | currentBatter_A_H[2] | current batter's slot, 1-indexed                       |
@@ -139,6 +141,8 @@ that load, so the gate is self-limiting.
 | stamina_P1P2[2][9] | pitcher stamina (u16) per natural batting slot, P1/P2-indexed; `0xFFFF` keeps the game's starting value. Written to `PitcherStats_P1_P2[team][slot].stamina` (`0x803535D8 + (team*9 + slot)*0x1E`), which `initializeStats()` resets to 10 during the load, so it is re-applied every load frame like the score. |
 | inningRuns_A_H[2][18] | runs per inning (u16), AWAY/HOME. Written to `g_Scores.scores[team].byInning[i]` (away `0x808928A6`, home `0x808928CC`, 2 bytes per inning). `g_Scores.scores` is indexed by half inning, so row 0 is the true away team even on a bottom-of-inning boot. The client caps each inning at 99 and keeps the totals equal to the sums; if a HUD's innings don't add up to its total it books the whole total into inning 1 instead. |
 | hits_A_H[2]        | team hits (u16), AWAY/HOME, written to `g_Scores.hits[team].total` (`0x808928F0` / `0x80892916`), which the scoreboard's H column shows. Per-inning hits are left at 0; the game only increments them and nothing restored reads them. |
+| cpuVsCpu           | 1 = the CPU plays both teams (`p2_CPU_match_code = 2`, set after `setPortOfEachPlayer()`). The players are still registered from `isCpuMatch` and `p2Port`, so the ports are the same as in the match it replaces. Challenge mode never resets the match code, so the code does that in the menus, as `CPU vs CPU.c` does. |
+| cpuLevel_P1P2[2]   | how well the CPU plays each team: 0 = Special, 1 = Strong, 2 = Normal, 3 = Weak. Ignored for a person's team. `0xFF` (`TBM_CPU_LEVEL_KEEP`) keeps `inningSetting.aiDifficulty`, the level the menus last set, or 2 on a fresh boot. Written to `g_GameLogic.AIDifficulty0Special3Weak` (`0x808929A0`) and, as `level * 255 / 4`, to `g_AiLogic.aiLevelScaled` (`0x80892B2A`), which the game works out only once, early in the load. Both are indexed by side, away then home. |
 
 `characterSelectScreen()` only builds a default order from the position-ordered
 roster, so the real batting order, the fielder at each position and the current
@@ -155,6 +159,21 @@ land them on the wrong players.
 `g_Scores` (`GameScoresControlsStruct`, `0x808928A0`) is bound by address
 because this code touches a game-REL object while bound to the menu REL's
 symbols; `Include/Symbols` refuses to bind both (they share an arena slot).
+
+### Starting a new match
+
+The client also uses this code to start a match from two saved rosters. It
+sends the same payload with `apply_state = 1`, inning 1, no score, and `0xFF`
+for any logo or star count the game should work out itself.
+
+For `TBM_STARS_AUTO` the code fills `chemWCaptain` for each team and calls the
+game's own `calcStartingChemStars` (`0x800670A0`), which writes
+`startingChemStars[P1/P2]` (`0x803530AF`). `initializeGame` then copies those
+into `TeamStars`, or 0 when star skills are off, as it does after the menus.
+
+Checked in Bullpen against four matches drafted through the menus: booting the
+same teams as rosters gave the same starting stars, the same logos and an
+identical `inMemRoster`.
 
 ### Starting in the bottom half
 
@@ -239,7 +258,11 @@ logic (`g_Fielders`) and the loaded models.
 
 The clear instruction stores the runner's roster id to 0 during game init.
 It is NOP'd (`0x60000000`) while the load runs so a staged runner survives,
-and restored once `EventTriggers_GameHasStarted` is set.
+and restored once `EventTriggers_GameHasStarted` is set. Both writes go through
+`PatchInstruction_Conditional`, which flushes the instruction cache. Without the
+flush the CPU can go on running the NOPs after the restore, even in Dolphin: in
+Yoshi Park and DK Jungle, every half-inning then started with the last one's
+runners on base.
 
 ### Outs and the stadium BGM
 
