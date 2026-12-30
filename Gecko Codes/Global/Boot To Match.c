@@ -79,6 +79,11 @@ typedef struct BootStateConfig
     // Team hits shown on the scoreboard (g_Scores.hits[team].total), AWAY/HOME.
     // Per-inning hits are left alone: only the totals are displayed.
     u16 hits_A_H[2];
+
+    u8 cpuVsCpu;              // 1 = the CPU plays both teams, whoever is registered as a player
+    // How well the CPU plays each team, P1/P2-indexed: 0 = Special, 1 = Strong, 2 = Normal,
+    // 3 = Weak. Only used for the CPU's teams. TBM_CPU_LEVEL_KEEP leaves the menu's level.
+    u8 cpuLevel_P1P2[2];
 } BootStateConfig;
 
 // The Rio client patches this blob in place by scanning for `magic`; any layout
@@ -87,10 +92,11 @@ typedef struct BootMatchPayload
 {
     u32            magic;      // BOOT_PAYLOAD_MAGIC ('RIOB')
     BootMatchSpec   spec;       // payload offset 4
-    BootStateConfig config;     // payload offset 90 (spec is 85 B + 1 pad for u16 align); 336 B in all
+    BootStateConfig config;     // payload offset 90 (spec is 85 B + 1 pad for u16 align); 340 B in all
 } BootMatchPayload;
 
 #define BOOT_PAYLOAD_MAGIC 0x52494F42  /* 'RIOB' */
+#define TBM_CPU_LEVEL_KEEP 0xFF
 
 static const BootMatchPayload boot_payload =
 {
@@ -153,6 +159,8 @@ static const BootMatchPayload boot_payload =
         // placeholder line score: rows sum to score_away (8) / score_home (3)
         .inningRuns_A_H = { { 2, 0, 6 }, { 1, 2 } },
         .hits_A_H = { 10, 5 },
+        .cpuVsCpu = 0,
+        .cpuLevel_P1P2 = { TBM_CPU_LEVEL_KEEP, TBM_CPU_LEVEL_KEEP },
     },
 };
 
@@ -283,6 +291,10 @@ static inline void TestBoot_StageMatch(const BootMatchSpec* s, const BootStateCo
 
     setPortOfEachPlayer();
 
+    // After the ports, which it would change. match_main reads it to give the CPU both teams.
+    if (c->cpuVsCpu)
+        g_d_GameSettings.p2_CPU_match_code = P2_CPU_CODE_CPU_VS_CPU;
+
     // handedness / superstar are applied per batting slot in TestBoot_ApplyGameState, after the reorder
     Static_Stats_Tables.capLocationInOrder[0] = s->captainOrderLoc[0];
     Static_Stats_Tables.capLocationInOrder[1] = s->captainOrderLoc[1];
@@ -349,6 +361,14 @@ static inline void TestBoot_ApplyGameState(const BootMatchSpec* s, const BootSta
         if (c->stars_p2 != TBM_STARS_AUTO)
             g_GameLogic.TeamStars[1] = c->stars_p2;
         g_GameLogic.IsStarChance = c->star_chance;
+
+        // Levels are by side, and the game gives a person's team a level of its own
+        const u8 trueAway = TestBoot_TrueAway(s, c);
+        for (int team = 0; team < 2; team++)
+        {
+            if (g_GameLogic.teamIsCPU[team] && c->cpuLevel_P1P2[team] != TBM_CPU_LEVEL_KEEP)
+                g_GameLogic.AIDifficulty0Special3Weak[team ^ trueAway] = c->cpuLevel_P1P2[team];
+        }
 
         // mapping slot 0 is the pitcher copy; slots 1-9 are the batting order
         if (c->apply_order)
@@ -433,6 +453,12 @@ void TestNewBootMatch()
     const BootStateConfig* c = &boot_payload.config;
     OPAQUE_PTR(s);
     OPAQUE_PTR(c);
+
+    // Challenge never resets this between matches, and its team management crashes on it
+    if (c->cpuVsCpu && g_MenuControl.rel != FORCESWAP_REL_GAME &&
+        g_d_GameSettings.GameModeSelected == GAME_TYPE_CHALLENGE &&
+        g_d_GameSettings.p2_CPU_match_code == P2_CPU_CODE_CPU_VS_CPU)
+        g_d_GameSettings.p2_CPU_match_code = P2_CPU_CODE_1_PLAYER_GAME;
 
     if (tbm_bootPhase == TBM_PHASE_DONE)
         return;

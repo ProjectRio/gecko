@@ -94,8 +94,9 @@ gecko code from a HUD file: it scans the compiled code for the magic `'RIOB'`
   client's byte patching silently stops applying.
 
 Payload layout: `magic` at 0, `spec` at 4 (85 bytes + 1 pad), `config` at 90
-(246 bytes; `stamina_P1P2` at payload 224, `inningRuns_A_H` at 260, `hits_A_H`
-at 332). 336 bytes in all, so the C0's PIC `bl` is `0x48000155` (336 + 4).
+(249 bytes; `stamina_P1P2` at payload 224, `inningRuns_A_H` at 260, `hits_A_H`
+at 332, `cpuVsCpu` at 336, `cpuLevel_P1P2` at 337). 340 bytes in all, so the
+C0's PIC `bl` is `0x48000159` (340 + 4).
 New fields go at the END of `BootStateConfig` so existing offsets never move.
 
 ### BootMatchSpec
@@ -140,6 +141,8 @@ that load, so the gate is self-limiting.
 | stamina_P1P2[2][9] | pitcher stamina (u16) per natural batting slot, P1/P2-indexed; `0xFFFF` keeps the game's starting value. Written to `PitcherStats_P1_P2[team][slot].stamina` (`0x803535D8 + (team*9 + slot)*0x1E`), which `initializeStats()` resets to 10 during the load, so it is re-applied every load frame like the score. |
 | inningRuns_A_H[2][18] | runs per inning (u16), AWAY/HOME. Written to `g_Scores.scores[team].byInning[i]` (away `0x808928A6`, home `0x808928CC`, 2 bytes per inning). `g_Scores.scores` is indexed by half inning, so row 0 is the true away team even on a bottom-of-inning boot. The client caps each inning at 99 and keeps the totals equal to the sums; if a HUD's innings don't add up to its total it books the whole total into inning 1 instead. |
 | hits_A_H[2]        | team hits (u16), AWAY/HOME, written to `g_Scores.hits[team].total` (`0x808928F0` / `0x80892916`), which the scoreboard's H column shows. Per-inning hits are left at 0; the game only increments them and nothing restored reads them. |
+| cpuVsCpu           | 1 = the CPU plays both teams (`p2_CPU_match_code = 2`, set after `setPortOfEachPlayer()`). The players are still registered from `isCpuMatch` and `p2Port`, so the ports are the same as in the match it replaces. Challenge mode never resets the match code, so the code does that in the menus, as `CPU vs CPU.c` does. |
+| cpuLevel_P1P2[2]   | how well the CPU plays each team: 0 = Special, 1 = Strong, 2 = Normal, 3 = Weak. Ignored for a person's team. `0xFF` (`TBM_CPU_LEVEL_KEEP`) keeps `inningSetting.aiDifficulty`, the level the menus last set, or 2 on a fresh boot. Written to `g_GameLogic.AIDifficulty0Special3Weak` (`0x808929A0`), which is indexed by side, away then home. |
 
 `characterSelectScreen()` only builds a default order from the position-ordered
 roster, so the real batting order, the fielder at each position and the current
