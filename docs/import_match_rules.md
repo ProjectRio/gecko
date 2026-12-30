@@ -107,6 +107,9 @@ u8[3]}` with y pointing down (negative is up).
 - `thwompStaticValues` `0x807C8B14`: the codes touch the first six records'
   `y`. Stock -18.0; `Lock Thwomps Down` writes -5.0; `Hazardless w Star Pads`
   writes +50.0, which buries them.
+  `Lock Thwomps Down` also patches thwomp_slamControl `0x80706D00` to `li r0, 0`,
+  like the hazardless codes, or a ball close to a locked Thwomp makes it hop up
+  and slam when hazards are on.
 - `blocks` `0x807CD098` (Peach Garden), first 16 records. `type`: 0 brick,
   1 metal, 2 note, 3 outline. Stock y is -12; 0 is on the ground; the wall code
   uses rows at 0 and -4, x = +-2/6/10/14, z = 30, rotation 0.
