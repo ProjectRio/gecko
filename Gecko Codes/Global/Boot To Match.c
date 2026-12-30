@@ -21,7 +21,7 @@ typedef struct BootMatchSpec
     u8 captainOrderLoc[2];    // captain's slot in the batting order, 0-8
     u8 logo[2];               // team logo id, 0-0x2F; TBM_LOGO_AUTO = the game's choice
 
-    u8 stadiumCursor;         // stadium-select CURSOR index (0=Mario..5=Bowser), not the stadium id; no Toy Field
+    u8 stadiumCursor;         // stadium-select CURSOR index (0=Mario..5=Bowser), not the stadium id; 6 = Toy Field, which has no cursor
     u8 firstBatter;           // who bats when play resumes: 0 = P1, 1 = P2 (the true home player on a bottom-of-inning boot)
     u8 starSkills;            // 0 = off, 1 = on
     u8 innings;               // actual inning count
@@ -183,9 +183,12 @@ static const BootMatchPayload boot_payload =
 #define tbm_aiLevelScaled(side) VAR_ADDRESS(u8, 0x80892B2A + (side))
 
 // Runner-on-base staging (1B/2B/3B); the clear instruction is nop'd during the load and restored after.
+// Both go through PatchInstruction_Conditional: without its cache flush, the nops can keep running
+// after the restore, and every half-inning then starts with the last one's runners on base.
 #define tbm_runnerRosterLoc(i)  VAR_ADDRESS(u16,  0x8088F04C + (i) * 0x154)
 #define tbm_runnerCharID(i)     VAR_ADDRESS(u16,  0x8088F04E + (i) * 0x154)
-#define tbm_runnerClearInstr(i) VAR_ADDRESS(u32, 0x806C9420 + (i) * 0x30)
+#define tbm_runnerClearAddr(i)  (0x806C9420 + (i) * 0x30)
+#define TBM_NOP                 0x60000000
 static inline u32 tbm_runnerRestoreInstr(int i) { return (i == 0) ? 0xB0650234 : 0xB06500E0; }
 
 // PitcherStats_P1_P2[team][rosterID].stamina (u16 at +0x10 of the 0x1E-byte entry). The ASM
@@ -276,7 +279,10 @@ static inline void TestBoot_StageMatch(const BootMatchSpec* s, const BootStateCo
 
     ForceSwap_StageRosterKeepPositions();
 
-    g_d_GameSettings.StadiumID = (u8)cursorToStadIDMapping[s->stadiumCursor];
+    // The game's table has only the six stadiums on the menu
+    g_d_GameSettings.StadiumID = (s->stadiumCursor == STADIUM_ID_TOY_FIELD)
+                                     ? STADIUM_ID_TOY_FIELD
+                                     : (u8)cursorToStadIDMapping[s->stadiumCursor];
 
     // The true sides, even when the home player bats first: match_main builds
     // homeTeamInd and the CPU control flags (pitcherAIInd, batterAIInd, ...) from
@@ -427,9 +433,9 @@ static inline void TestBoot_ApplyGameState(const BootMatchSpec* s, const BootSta
         {
             if (c->runner_present[i])
             {
-                tbm_runnerRosterLoc(i)  = c->runner_rosterLoc[i];
-                tbm_runnerCharID(i)     = c->runner_charID[i];
-                tbm_runnerClearInstr(i) = 0x60000000; // nop
+                tbm_runnerRosterLoc(i) = c->runner_rosterLoc[i];
+                tbm_runnerCharID(i)    = c->runner_charID[i];
+                PatchInstruction_Conditional(tbm_runnerClearAddr(i), tbm_runnerRestoreInstr(i), TBM_NOP);
             }
         }
         return;
@@ -440,7 +446,7 @@ static inline void TestBoot_ApplyGameState(const BootMatchSpec* s, const BootSta
     for (int i = 0; i < 3; i++)
     {
         if (c->runner_present[i])
-            tbm_runnerClearInstr(i) = tbm_runnerRestoreInstr(i);
+            PatchInstruction_Conditional(tbm_runnerClearAddr(i), TBM_NOP, tbm_runnerRestoreInstr(i));
     }
 
     // hold the BGM override until the game picks the stadium track
