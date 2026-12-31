@@ -41,6 +41,8 @@ import subprocess
 import sys
 import zipfile
 
+import CodeVersions
+
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 CGECKO     = os.path.join(SCRIPT_DIR, "CGecko", "cgecko.py")
 LISTS_DIR  = os.path.join(SCRIPT_DIR, "codelists")
@@ -244,7 +246,7 @@ def git_describe() -> str:
         return "unknown"
 
 
-def write_readme(manifest: dict, out_dir: str, built: list[str], size: int) -> None:
+def write_readme(manifest: dict, out_dir: str, built: dict[str, str], size: int) -> None:
     lines = [manifest["name"], "=" * len(manifest["name"]), ""]
     if manifest["description"]:
         lines += [manifest["description"], ""]
@@ -271,7 +273,7 @@ def write_readme(manifest: dict, out_dir: str, built: list[str], size: int) -> N
              "All of these ship OFF -- turn on the ones you want in Rio's "
              "Gecko Codes list.")
     lines += ["CODES", "-----", state, ""]
-    lines += [f"  {name}" for name in built]
+    lines += [f"  {name}  v{version}" for name, version in built.items()]
     # Rio lowers ArenaHi by the size of the ENABLED codes, so a catalog that
     # ships switched off costs the heap nothing until you turn something on.
     cost = ("off the game's heap" if manifest["enabled"]
@@ -316,17 +318,42 @@ def parse_ini_codes(ini_path: str) -> list[dict]:
     return codes
 
 
-def write_exports(manifest: dict, out_dir: str, ini_path: str) -> None:
+def stamp_versions(ini_path: str, versions: dict[str, str]) -> None:
+    """Start each code's description with its version, so players see it in Rio.
+    The name stays as it is: Rio remembers which codes are on by name."""
+    with open(ini_path, "r", encoding="utf-8-sig", errors="replace") as f:
+        lines = f.read().splitlines()
+    out, pending, in_gecko = [], None, False
+    for line in lines:
+        s = line.strip()
+        if pending and not CODE_LINE.match(s):
+            out.append(f"*Version {pending}")
+            pending = None
+        if s.startswith("[") and s.endswith("]"):
+            in_gecko = s == "[Gecko]"
+        out.append(line)
+        if in_gecko and s.startswith("$"):
+            pending = versions.get(s[1:].split("[")[0].strip())
+    if pending:
+        out.append(f"*Version {pending}")
+    with open(ini_path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(out) + "\n")
+
+
+def write_exports(manifest: dict, out_dir: str, ini_path: str,
+                  versions: dict[str, str]) -> None:
     """gecko_codes.txt is the plain layout Rio's in-service list has always
-    used (game id, title, then `Name [Authors]` / code / description blocks);
+    used (game id, title, then `Name [Authors]` / code / version / description blocks);
     gecko_codes.json is the same data for a program to read."""
-    codes = parse_ini_codes(ini_path)
+    codes = [{"name": c["name"], "version": versions[c["name"]], **c}
+             for c in parse_ini_codes(ini_path)]
 
     lines = ["GYQE01", "Mario Superstar Baseball", ""]
     for c in codes:
         authors = f" [{', '.join(c['authors'])}]" if c["authors"] else ""
         lines.append(c["name"] + authors)
         lines += c["code"]
+        lines.append(f"Version {c['version']}")
         lines += [n if n else "*" for n in c["notes"]]
         lines.append("")
     with open(os.path.join(out_dir, "gecko_codes.txt"), "w",
@@ -368,7 +395,7 @@ def build_list(manifest: dict, dist: str, make_zip: bool) -> dict:
 
     env   = dict(os.environ, PYTHONUTF8="1")   # sources carry non-ASCII comments
     state = "--enabled" if manifest["enabled"] else "--disabled"
-    built: list[str] = []
+    built: dict[str, str] = {}          # code name -> version
     failed: list[str] = []
 
     for rel in sources:
@@ -395,12 +422,14 @@ def build_list(manifest: dict, dist: str, make_zip: bool) -> dict:
                   f"codelists/{manifest['slug']}.json.")
             failed.append(rel)
             continue
-        built.extend(added)
+        version = CodeVersions.version_of(SCRIPT_DIR, rel)
+        built.update((name, version) for name in added)
 
     size = gecko_bytes(ini_path) if os.path.isfile(ini_path) else 0
     if not failed:
         write_readme(manifest, out_dir, built, size)
-        write_exports(manifest, out_dir, ini_path)
+        write_exports(manifest, out_dir, ini_path, built)
+        stamp_versions(ini_path, built)
 
     zip_path = None
     if make_zip and not failed:
@@ -429,8 +458,8 @@ def write_summary(results: list[dict], path: str) -> None:
         lines.append(f"### {r['manifest']['name']}")
         if r["manifest"]["description"]:
             lines += ["", r["manifest"]["description"], ""]
-        for name in r["built"]:
-            lines.append(f"- {name}")
+        for name, version in r["built"].items():
+            lines.append(f"- {name} v{version}")
         lines.append("")
     parent = os.path.dirname(os.path.abspath(path))
     if parent:

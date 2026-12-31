@@ -2,6 +2,8 @@
 # Manual Fielder Select
 ###########################################################*/
 // Author: PeacockSlayer, LittleCoaks
+// Version: 5.0
+//   5.0 (2026-12-25) R picks the closest fielder and Z undoes it, replacing the older Y/X/R/Z buttons
 // The state bytes, the select flow and the r6 redirect that skips the game's own pick: docs/manual_fielder_select.md
 #include "Include/game/UnknownHomes_Game.h"
 #include "Include/Symbols/game.h"
