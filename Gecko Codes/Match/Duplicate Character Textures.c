@@ -13,6 +13,8 @@
 // file in RAM. This adds a small marker to one byte of each texture in it, a different
 // marker for each duplicate, so every copy has its own hashes and its own file names.
 // The published file names depend on the marker values and on MARKED_BYTE. Don't change them.
+// Two records in one file can share a pixel buffer (Dry Bones (Red), Toadette). The
+// marker is added once per buffer, the first time that pointer is seen.
 #define MARKED_BYTE 7
 
 // setupCharacterModel, the only caller whose textures are marked
@@ -57,6 +59,18 @@ static inline int IsMvpModel(FieldCharacter* character)
 {
     return character->team == 0 && character->player == 0 && character->variant == 1 &&
            character->objIndex == BATTER_OBJECT_INDEX;
+}
+
+// True when an earlier record already points at this pixel buffer, so it was marked.
+static inline int PixelsAlreadyMarked(TextureRecord* records, int index)
+{
+    void* pixels = records[index].pixels;
+    for (int i = 0; i < index; i++)
+    {
+        if (records[i].pixels == pixels)
+            return 1;
+    }
+    return 0;
 }
 
 // Team 0, copy n: n - 1. Team 1, copy n: 9 + n - 1.
@@ -127,7 +141,7 @@ void DuplicateCharacterTextures(void)
         int marker = GetMarker(&characters[i]);
         for (int j = 0; marker != 0 && j < count; j++)
         {
-            if (records[j].pixels != NULL)
+            if (records[j].pixels != NULL && !PixelsAlreadyMarked(records, j))
                 ((u8*)records[j].pixels)[MARKED_BYTE] += marker;
         }
         return;
